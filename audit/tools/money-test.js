@@ -9,12 +9,14 @@
 // Chrome без окна, временный пустой профиль, свой сервер на случайном порту, свои небольшие наборы записей,
 // часы остановлены на 20.11.2026 12:00 по Москве. Реальные данные не затрагиваются.
 // Ожидаемые суммы посчитаны руками в копейках (расчёт — в комментарии у каждой). Тест упал — приложение стало считать иначе.
-// Запуск:  node audit/tools/money-test.js [путь к index.html]
+// Запуск:  node audit/tools/money-test.js [путь к index.html] [--only=слово из названия группы]
+// Случаи раскладываются по нескольким Chrome сразу (JOBS=6), у каждого свой профиль и сервер; в конце сверяется, что выполнены все.
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const CHROME = process.env.CHROME || (process.platform === 'darwin'
   ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   : 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe');
-const PAGE = fs.readFileSync(path.resolve(process.argv[2] || path.join(__dirname, '..', '..', 'index.html')));
+const ARGS = process.argv.slice(2), ONLY = (ARGS.find(a => a.startsWith('--only=')) || '').slice(7).toLowerCase();
+const PAGE = fs.readFileSync(path.resolve(ARGS.find(a => !a.startsWith('--')) || path.join(__dirname, '..', '..', 'index.html')));
 const at = (d, h = 9) => Date.parse(`${d}T${String(h).padStart(2, '0')}:00:00+03:00`);
 const NOW = at('2026-11-20', 12), OCT1 = at('2026-10-01', 0);
 let n = 0;
@@ -712,6 +714,53 @@ const GUARD = [
     CODEON + `await Guard.setPass('Проба 2026 мир');$('wipeBtn').click();r.said=/код на вход, пароль на копию/.test($('wipeBtn').textContent);await w(650);$('wipeBtn').click();await w(500);r.off=!Guard.on&&!Guard.pass&&!Object.keys(localStorage).some(k=>/-(lock|pass)$/.test(k));`]
 ];
 
+const BLOCKS = [
+  ['Закят и долги', ZAKAT, ZGOT, name => `state.tab='debts';state.editing='de-d1';render();const f=document.querySelector('form[data-deform]');f.elements.who.value=${JSON.stringify(name)};f.requestSubmit();return 1`],
+  ['Счета и переводы', ACCOUNTS, AGOT, () => `state.recon={id:'sber',from:walletValue('sber'),to:48765.43};render();document.getElementById('rcAdd').click();return 1`],
+  ['Отчёт командировки', TRIPS.map(c => [...c, 'end']), TGOT, () => END],
+  ['Оплата и «Пересчитать» закята', ZPAY, ZPGOT, ZPACT],
+  ['Командировочные «+ Получено»', GETS, GGOT, GACT],
+  ['Чей остаток командировки', LEFTS, LEFTGOT, LEFTACT],
+  ['Настройки счетов', SETS, SETGOT, SETACT],
+  ['Разделы и сумма командировочных', SECTS, SECTGOT, SECTACT],
+  ['Первый запуск', FIRST, FIRSTGOT, SECTACT],
+  ['Лимит по месяцам', LIMITS, LIMGOT, LIMACT],
+  ['Копия перед обновлением', UPDS, UPDGOT, LIMACT],
+  ['Файл со старого адреса', MOVES, UPDGOT, LIMACT],
+  ['Срок возврата долга', DUES, DUEGOT, LIMACT],
+  ['Повторяющиеся платежи', EVERY, EVGOT, LIMACT],
+  ['Итоги за год и таблицы', YEARS, YEARGOT, YEARACT],
+  ['Закят: строка заранее и «Не знаю дату»', ZSOONS, ZSOONGOT, LIMACT],
+  ['Скрытая сумма и что входит в лимит', VEILS, VEILGOT, VEILACT],
+  ['Свой лимит у категории', CATMAX, CMGOT, LIMACT],
+  ['С каких доходов откладывать', FROMS, FROMGOT, LIMACT],
+  ['Код на вход и пароль на копию', GUARD, UPDGOT, LIMACT],
+  ['Один счёт и своя плитка', QUICK, QGOT, LIMACT]
+];
+const BASE = 'Суммы', KEYB = 'Клавиатуры', TWICE = 'Двойное нажатие на шагах новой записи';
+const want = g => !ONLY || g.toLowerCase().includes(ONLY);
+// every check there is, by group: what the run must bring back
+const PLAN = [[BASE, Object.keys(EXPECT).length], ...BLOCKS.map(b => [b[0], b[1].length]), [KEYB, KEYS.length + 2], [TWICE, 6]].filter(([g]) => want(g));
+const SHARD = process.env.MT_SHARD ? process.env.MT_SHARD.split('/').map(Number) : null;
+if (!SHARD) {
+  const N = Math.max(2, +process.env.JOBS || 6), total = PLAN.reduce((s, p) => s + p[1], 0);
+  if (!total) { console.error('Нет такой группы. Есть: ' + [BASE, ...BLOCKS.map(b => b[0]), KEYB, TWICE].join('; ')); process.exit(1); }
+  Promise.all([...Array(N).keys()].map(i => new Promise(ok => {
+    const c = spawn(process.execPath, [__filename, ...ARGS], { env: { ...process.env, MT_SHARD: `${i}/${N}` }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let o = '', e = ''; c.stdout.on('data', d => o += d); c.stderr.on('data', d => e += d);
+    c.on('close', () => { try { ok(JSON.parse(o.slice(o.lastIndexOf('@@') + 2))); } catch { ok({ rows: [], errs: [], fail: `часть ${i + 1} не ответила: ${(e || o).slice(-400)}` }); } });
+  }))).then(parts => {
+    const rows = parts.flatMap(p => p.rows), errs = parts.flatMap(p => p.errs), fails = parts.map(p => p.fail).filter(Boolean);
+    for (const [g, c] of PLAN) { const r = rows.filter(x => x.g === g).sort((a, b) => a.n - b.n); console.log(`\n${g}:`); r.forEach(x => console.log(x.line)); if (r.length !== c) fails.push(`«${g}»: выполнено ${r.length} из ${c}`); }
+    const bad = rows.filter(x => !x.ok).length;
+    if (errs.length) console.log('Ошибки на странице:\n' + errs.join('\n'));
+    if (fails.length) console.error('ОШИБКА: ' + fails.join('\n'));
+    console.log(bad ? `\nНе сошлось: ${bad} из ${total}` : fails.length ? '\nВыполнены не все проверки' : errs.length ? '\nСуммы сошлись, но на странице ошибки' : `\nВсё сошлось: ${total} проверок (${PLAN.map(([g, c]) => `${g}: ${c}`).join(', ')})`);
+    if (bad || errs.length || fails.length) process.exitCode = 1;
+  });
+  return;
+}
+const mine = k => k % SHARD[1] === SHARD[0], OUT = [];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const PROFILE = fs.mkdtempSync(path.join(os.tmpdir(), 'moi-rashody-money-test-'));
 const srv = http.createServer((q, s) => { if (q.url === '/') { s.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); s.end(PAGE); } else { s.writeHead(404); s.end(); } }).listen(0, '127.0.0.1');
@@ -741,12 +790,15 @@ const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--
   // the page is open on its records and has saved what it saves on start (the zakat year rolled over)
   const open = async () => { await send('Page.navigate', { url }); for (let i = 0; i < 50 && !(await ev('return typeof state==="object"&&state.ready').catch(() => false)); i++) await sleep(200); await sleep(700); };
   await open();
-  const got = await ev(GOT);
-  const bad = Object.keys(EXPECT).filter(k => got[k] !== EXPECT[k]);
-  for (const k of Object.keys(EXPECT)) console.log(`${bad.includes(k) ? 'НЕ ТАК' : 'верно '}  ${k}: ${got[k]}${bad.includes(k) ? `, ждали ${EXPECT[k]}` : ''}`);
+  let group = BASE, num = 0;
+  const put = (ok, line) => OUT.push({ g: group, n: num++, ok, line });
+  if (want(BASE) && mine(0)) { const got = await ev(GOT);
+    for (const k of Object.keys(EXPECT)) { const ok = got[k] === EXPECT[k]; put(ok, `${ok ? 'верно ' : 'НЕ ТАК'}  ${k}: ${got[k]}${ok ? '' : `, ждали ${EXPECT[k]}`}`); } }
   // each case: its own records, the page opened on them, an action through the real screen if it has one, then the figures
-  const block = async (title, cases, got, act) => { console.log(`\n${title}:`);
+  let seq = 0;
+  const block = async (title, cases, got, act) => { group = title; num = 0;
     for (const [what, seed, exp, a] of cases) {
+      if (!mine(seq++)) { num++; continue; }
       await ev(`localStorage.clear();localStorage.setItem('expenses-v1',${JSON.stringify(JSON.stringify(seed))});return 1`);
       await open();
       if (a) { await ev(act(a)); await sleep(800); }
@@ -754,30 +806,10 @@ const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--
       const miss = Object.keys(exp).filter(k => JSON.stringify(g[k]) !== JSON.stringify(exp[k]));
       say(!miss.length, what, Object.fromEntries(miss.map(k => [k, g[k]])), Object.fromEntries(miss.map(k => [k, exp[k]])));
     } };
-  const say = (ok, what, got, want) => { if (!ok) bad.push(what); console.log(`${ok ? 'верно ' : 'НЕ ТАК'}  ${what}${ok ? '' : `\n         получили ${JSON.stringify(got)}, ждали ${JSON.stringify(want)}`}`); };
-  await block('Закят и долги', ZAKAT, ZGOT, name => `state.tab='debts';state.editing='de-d1';render();const f=document.querySelector('form[data-deform]');f.elements.who.value=${JSON.stringify(name)};f.requestSubmit();return 1`);
-  await block('Счета и переводы', ACCOUNTS, AGOT, () => `state.recon={id:'sber',from:walletValue('sber'),to:48765.43};render();document.getElementById('rcAdd').click();return 1`);
-  await block('Отчёт командировки', TRIPS.map(c => [...c, 'end']), TGOT, () => END);
-  await block('Оплата и «Пересчитать» закята', ZPAY, ZPGOT, ZPACT);
-  await block('Командировочные «+ Получено»', GETS, GGOT, GACT);
-  await block('Чей остаток командировки', LEFTS, LEFTGOT, LEFTACT);
-  await block('Настройки счетов', SETS, SETGOT, SETACT);
-  await block('Разделы и сумма командировочных', SECTS, SECTGOT, SECTACT);
-  await block('Первый запуск', FIRST, FIRSTGOT, SECTACT);
-  await block('Лимит по месяцам', LIMITS, LIMGOT, LIMACT);
-  await block('Копия перед обновлением', UPDS, UPDGOT, LIMACT);
-  await block('Файл со старого адреса', MOVES, UPDGOT, LIMACT);
-  await block('Срок возврата долга', DUES, DUEGOT, LIMACT);
-  await block('Повторяющиеся платежи', EVERY, EVGOT, LIMACT);
-  await block('Итоги за год и таблицы', YEARS, YEARGOT, YEARACT);
-  await block('Закят: строка заранее и «Не знаю дату»', ZSOONS, ZSOONGOT, LIMACT);
-  await block('Скрытая сумма и что входит в лимит', VEILS, VEILGOT, VEILACT);
-  await block('Свой лимит у категории', CATMAX, CMGOT, LIMACT);
-  await block('С каких доходов откладывать', FROMS, FROMGOT, LIMACT);
-  await block('Код на вход и пароль на копию', GUARD, UPDGOT, LIMACT);
-  await block('Один счёт и своя плитка', QUICK, QGOT, LIMACT);
+  const say = (ok, what, got, want) => { put(ok, `${ok ? 'верно ' : 'НЕ ТАК'}  ${what}${ok ? '' : `\n         получили ${JSON.stringify(got)}, ждали ${JSON.stringify(want)}`}`); };
+  for (const b of BLOCKS) if (want(b[0])) await block(...b);
   // the keyboards come only under a finger: the page opens again as on a phone
-  console.log('\nКлавиатуры:');
+  if (want(KEYB) && mine(SHARD[1] - 1)) { group = KEYB; num = 0;
   await send('Emulation.setDeviceMetricsOverride', { width: 440, height: 956, deviceScaleFactor: 3, mobile: true });
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await ev(`localStorage.setItem('expenses-v1',${JSON.stringify(JSON.stringify(TS([], [])))});return 1`); await open();
@@ -793,9 +825,11 @@ const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--
   }
   const done = await ev(`const p=$('numpad'), b=p.querySelector('[data-k="go"]');b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerType:'touch'}));
     window.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerType:'touch'}));await new Promise(f=>setTimeout(f,300));return !p.classList.contains('on')`);
-  say(done, '«Готово» убирает клавиатуру', done, true);
+  say(done, '«Готово» убирает клавиатуру', done, true); }
   // двойное нажатие настоящими касаниями в одно место: второе не записывает и не подтверждает; и название плитки набирается своей клавиатурой
-  console.log('\nДвойное нажатие на шагах новой записи:');
+  if (want(TWICE) && mine(SHARD[1] - 2)) { group = TWICE; num = 0;
+  await send('Emulation.setDeviceMetricsOverride', { width: 440, height: 956, deviceScaleFactor: 3, mobile: true });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await ev(`localStorage.clear();localStorage.setItem('expenses-v1',${JSON.stringify(JSON.stringify(Q1()))});return 1`); await open();
   const touch = async (x, y) => { await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(30); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
   const twice = async sel => { const [x, y] = await ev(`const e=document.querySelector(${JSON.stringify(sel)});e.scrollIntoView({block:'nearest'});await new Promise(f=>setTimeout(f,500));const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]`); await touch(x, y); await sleep(120); await touch(x, y); await sleep(900); };
@@ -815,13 +849,10 @@ const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--
     ${PRESS(['к', 'о', 'т'])};const v=x.value, on=p.classList.contains('on');x.blur();await new Promise(f=>setTimeout(f,600));return {value:v,open:on}`);
   say(typed.value === 'Кот' && typed.open, 'название плитки набирается своей клавиатурой', typed, { value: 'Кот', open: true });
   await tap('«Добавить» дважды: плитка одна', '#tileForm .submit', ['', 3, 1]);
-  const cases = ZAKAT.length + ACCOUNTS.length + TRIPS.length + ZPAY.length + GETS.length + LEFTS.length + SETS.length + SECTS.length + FIRST.length + LIMITS.length + UPDS.length + MOVES.length + DUES.length + EVERY.length + YEARS.length + ZSOONS.length + VEILS.length + CATMAX.length + FROMS.length + GUARD.length + QUICK.length, total = Object.keys(EXPECT).length + cases + KEYS.length + 2 + 6;
-  if (errs.length) console.log('Ошибки на странице:\n' + errs.join('\n'));
-  console.log(bad.length ? `\nНе сошлось: ${bad.length} из ${total}` : errs.length ? '\nСуммы сошлись, но на странице ошибки'
-    : `\nВсё сошлось (сумм: ${Object.keys(EXPECT).length}, случаев закята и долгов: ${ZAKAT.length}, счетов и переводов: ${ACCOUNTS.length}, отчётов командировки: ${TRIPS.length}, оплаты и пересчёта закята: ${ZPAY.length}, «+ Получено»: ${GETS.length}, остатка командировки: ${LEFTS.length}, настроек счетов: ${SETS.length}, разделов: ${SECTS.length}, первого запуска: ${FIRST.length}, лимита по месяцам: ${LIMITS.length}, копии перед обновлением: ${UPDS.length}, файла со старого адреса: ${MOVES.length}, срока возврата долга: ${DUES.length}, повторяющихся платежей: ${EVERY.length}, года и таблиц: ${YEARS.length}, срока закята заранее и «Не знаю дату»: ${ZSOONS.length}, скрытых сумм и выбора лимита: ${VEILS.length}, кода и пароля: ${GUARD.length}, своего лимита у категории: ${CATMAX.length}, с каких доходов откладывать: ${FROMS.length}, проверок клавиатур: ${KEYS.length + 2}, одного счёта и своей плитки: ${QUICK.length}, двойных нажатий на новой записи: 6)`);
-  if (bad.length || errs.length) process.exitCode = 1;
+  }
+  console.log('@@' + JSON.stringify({ rows: OUT, errs }));
   ws.close();
-})().catch(e => { console.error('ОШИБКА: ' + e.message); process.exitCode = 1; }).finally(async () => {
+})().catch(e => { console.log('@@' + JSON.stringify({ rows: OUT, errs: [], fail: e.message })); process.exitCode = 1; }).finally(async () => {
   try { chrome.kill(); } catch { }
   srv.close(); await sleep(500); try { fs.rmSync(PROFILE, { recursive: true, force: true }); } catch { }
 });
