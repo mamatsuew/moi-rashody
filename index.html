@@ -895,6 +895,30 @@ input.num::placeholder{font-family:var(--f-body)}
 .ev-t .al-two>span{overflow-wrap:anywhere}
 .evacts{display:flex;justify-content:space-between;gap:12px;margin:8px 0 -12px}
 .evacts .linkbtn{margin:0;padding:4px 0}
+/* above «Записать» of that window: the same sum is written down already */
+.evtwin{margin:0 0 10px;font-size:14px;line-height:1.35;color:var(--warn-ink)}
+.evacts~#evAllGo{display:block;margin:12px auto -12px;color:var(--muted)}
+/* «Повторяющиеся платежи»: the sum of a month, then a row for each payment, those on a pause last and grey */
+.evsum{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0;font-size:15px}
+.evsum b{font-size:17px;font-weight:600;white-space:nowrap}
+.evsum+.evsum{margin-top:-4px}
+.evl{display:flex;flex-direction:column}
+.evr{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.evl .evr .al-two>span{font-size:15px;font-weight:500;color:var(--ink)}
+.evl .evr.off .al-two>span{color:var(--muted)}
+.evr .al-two>small{font-size:var(--fs-xs);color:var(--muted);line-height:1.35}
+.evr>b{flex:none;font-size:15px;font-weight:600;white-space:nowrap}
+.evr>b.pos{color:var(--good-ink)}
+.evr.off,.evr.off>b{color:var(--muted)}
+.evr.off>.al-mark{filter:grayscale(1);opacity:.6}
+.evf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.evf>.evdh{grid-column:1/-1;margin:-6px 0 12px;font-size:var(--fs-xs);line-height:1.35;color:var(--muted)}
+.evacts~.evhist{margin-top:16px;border-top:1px solid var(--line)}
+.evhist>summary{display:flex;align-items:center;gap:6px;list-style:none}
+.evhist>summary::-webkit-details-marker{display:none}
+.evhist>summary::before{content:'›';content:'›'/'';font-size:16px;line-height:1;transition:transform .15s}
+.evhist[open]>summary::before{transform:rotate(90deg)}
+.evhist .crow{grid-template-columns:minmax(0,1fr) auto;padding:8px 0}
 .al-two>b{margin-top:2px;font-size:16px;font-weight:600;color:var(--ink)}
 /* the limit's columns: as «Всего денег» on «Деньги» — split by thin lines, a small grey label over each value */
 .lparts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
@@ -1015,6 +1039,8 @@ input.num::placeholder{font-family:var(--f-body)}
 .mrow{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;min-height:46px;padding:3px;background:none;border:1px solid var(--line);border-radius:14px;color:var(--ink);font:inherit;font-size:var(--fs-sm);font-weight:600;cursor:pointer}
 .mrow svg{flex:none;width:20px;height:20px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .mrow .ml{display:flex;flex-direction:column;align-items:center;line-height:1.15;min-width:0}
+/* «Повторяющиеся платежи», there while there is one: a line of its own under the four */
+.mrow.evgo{grid-column:1/-1;flex-direction:row;gap:8px;min-height:var(--h-l)}
 /* «Настройки счетов», «Категории»: its top stays put (owner, 05.12.2026) — a group opening grows it downwards only, not both ways;
    taller than the screen, it scrolls inside */
 .wmodal.accmod{align-items:flex-start;padding:calc(env(safe-area-inset-top,0px) + 12vh) 16px calc(env(safe-area-inset-bottom,0px) + 16px)}
@@ -2390,7 +2416,7 @@ const Guard=(()=>{
     </section>
     <div class="wallets" id="wallets"></div>
     <button type="button" class="zline" id="zakatLine" hidden></button>
-    <div class="mfoot"><button type="button" class="mrow" id="bkOpen" aria-haspopup="dialog" title="Настройки и копия"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="ml">Настройки<span id="bkLast"></span></span></button><div class="moneyacts" id="moneyActs"></div><button type="button" class="mrow" id="catSetOpen" aria-haspopup="dialog" aria-label="Категории: названия и значки"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span class="ml">Категории</span></button><button type="button" class="mrow" id="accSetOpen" aria-haspopup="dialog" aria-label="Настройки счетов"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="ml">Счета</span></button></div>
+    <div class="mfoot"><button type="button" class="mrow" id="bkOpen" aria-haspopup="dialog" title="Настройки и копия"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="ml">Настройки<span id="bkLast"></span></span></button><div class="moneyacts" id="moneyActs"></div><button type="button" class="mrow" id="catSetOpen" aria-haspopup="dialog" aria-label="Категории: названия и значки"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span class="ml">Категории</span></button><button type="button" class="mrow" id="accSetOpen" aria-haspopup="dialog" aria-label="Настройки счетов"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="ml">Счета</span></button><button type="button" class="mrow evgo" id="evAllOpen" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg><span class="ml">Повторяющиеся платежи</span></button></div>
     <!-- «Настройки и копия»: a window in the middle of the screen — the sections' switches, the trip sum, then the note on keeping a copy and its buttons -->
     <div class="wmodal" id="bkModal" hidden role="dialog" aria-modal="true" aria-labelledby="bkT"><div class="sheet-bg" data-bkclose></div>
       <div class="bkpanel">
@@ -5508,7 +5534,7 @@ function bindEdits(root){
       f.querySelectorAll('[data-tin]').forEach(x=>x.hidden=f.dataset.es!=='trip')});
     /* «Повторять каждый месяц»: the day it comes next, said as it is switched on */
     if(f.elements.ev){const E=f.elements, h=f.querySelector('.evh'), sync=()=>{const l=E.ev.closest('label'), it=state.items.find(x=>x.id===f.dataset.edit), p=it&&evPlan(it,E.date.value||it.date);
-        l.hidden=!evCan(f.dataset.es,E.cat.value);h.hidden=l.hidden||!E.ev.checked;h.textContent=p?'Появится на «Учёте» '+evWhen(p.next):''};
+        l.hidden=!evCan(f.dataset.es,E.cat.value);h.hidden=l.hidden||!E.ev.checked;h.textContent=!p?'':evOf(it)?.off?'Сейчас на паузе':'Появится на «Учёте» '+evWhen(p.next)};
       f.addEventListener('input',sync);f.addEventListener('change',sync);f.querySelectorAll('[data-et],[data-es]').forEach(b=>b.addEventListener('click',sync));sync()}
     f.querySelector('[data-ecancel]').onclick=closeItemEditor;
     overWatch(f,f.querySelector('button[type=submit]'),f.querySelector('.err'));futWatch(f,f.elements.date,f.querySelector('.err'));
@@ -5543,7 +5569,9 @@ function bindEdits(root){
       /* «Повторять каждый месяц»: switched on, off, or its latest record changed — the next ones follow it */
       const ev0=evOf(i), evSw=E.ev&&!E.ev.closest('[hidden]'), evOn=evSw&&E.ev.checked;
       if(evOn&&!ev0) p.ev='e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-      const evNew=evOn&&!(ev0&&evMates(i).some(x=>x.date>p.date))?{id:p.ev||i.ev,type:p.type||typeOf(i),cat:p.cat||i.cat,label:p.label||'',note:p.note||'',amount:p.amount,acc:p.acc||'',...evPlan(i,p.date)}:null, evOff=evSw&&!evOn&&ev0;
+      /* one that repeats already takes only what was changed here: its own sum, account or pause may differ from this record's */
+      const evF={type:p.type||typeOf(i),cat:p.cat||i.cat,label:p.label||'',note:p.note||'',amount:p.amount,acc:p.acc||''}, evWas={type:typeOf(i),cat:i.cat,label:i.label||'',note:i.note||'',amount:r2(+i.amount||0),acc:i.acc||''};
+      const evNew=evOn&&!(ev0&&evMates(i).some(x=>x.date>p.date))?{...(ev0?{...ev0,...Object.fromEntries(Object.entries(evF).filter(([k,v])=>v!==evWas[k]))}:{id:p.ev,...evF}),...evPlan(i,p.date)}:null, evOff=evSw&&!evOn&&ev0;
       const evSay=evOff?' · больше не повторяется':evOn&&!ev0?` · повтор ${evWhen(evNew.next)}`:'';
       /* a debt record: its debt follows — the loan's sum and date, or how much came back */
       const d=recDebt(i), dp=d?debtPatch(d,i,p.amount,p.date):null;
@@ -5603,8 +5631,8 @@ function bindEdits(root){
 const accTag=id=>{const w=ALL_ACCS.find(x=>x.id===id);return w?`<span class="acct"${w.color?` style="color:${w.color}"`:''}>${esc(ACC_SHORT[id]||w.name)}</span>`:''};
 /* «вчера» / «12 октября» / «12 октября 2025» */
 /* ---------- «Повторять каждый месяц» ----------
-   settings.every [{id,type,cat,label,note,amount,acc,day,next}]: day — the day of the month (31 — the last one of a shorter month),
-   next — the day it is to be written down next. Nothing is written by itself: on that day a card comes on «Учёт». Its records carry ev — the id */
+   settings.every [{id,type,cat,label,note,amount,acc,day,next,off}]: day — the day of the month (31 — the last one of a shorter month),
+   next — the day it is to be written down next, off: 1 — on a pause (no key — not). Nothing is written by itself: on that day a card comes on «Учёт». Its records carry ev — the id */
 const EV_ID=/^e[0-9a-z]{4,24}$/;
 const evOk=r=>!!r&&typeof r==='object'&&typeof r.id==='string'&&EV_ID.test(r.id)&&(r.type==='in'||r.type==='out')&&typeof r.cat==='string'&&+r.amount>0&&Number.isInteger(r.day)&&r.day>=1&&r.day<=31&&isoOk(r.next);
 const evList=(s=state.settings)=>(Array.isArray(s.every)?s.every:[]).filter(evOk);
@@ -5618,43 +5646,56 @@ const evCan=(sc,cat)=>sc!=='trip'&&cat!=='broker'&&cat!=='invest';
 const evName=r=>{const t=String(r.label||r.note||catOf(r.cat).name);return t.charAt(0).toUpperCase()+t.slice(1)};
 const evShort=r=>{const t=evName(r);return t.length>28?t.slice(0,27).trimEnd()+'…':t};
 const evWhen=s=>s===iso(now)?'сегодня':relDay(s);
-const evDue=()=>evList().filter(r=>r.next<=iso(now)).sort((a,b)=>a.next<b.next?-1:a.next>b.next?1:0);
+const evDue=()=>evList().filter(r=>!r.off&&r.next<=iso(now)).sort((a,b)=>a.next<b.next?-1:a.next>b.next?1:0);
 const evAcc=r=>ALL_ACCS.some(w=>w.id===r.acc)?r.acc:'';
 const evRec=(r,amount=+r.amount)=>({type:r.type,amount,cat:r.cat,date:r.next,note:r.note||'',created:Date.now(),acc:evAcc(r),...(r.label?{label:r.label}:{}),ev:r.id});
 const evPut=(o,id,p)=>o.patchSettings({every:evList(o.settings()).map(x=>x.id===id?{...x,...p}:x)});
+/* another day of the month: in the month next stands in, past what is written down already — no month is missed or asked about twice */
+const evMove=(r,day)=>{const t=isoToDate(r.next), last=state.items.reduce((m,i)=>i.ev===r.id&&i.date>m?i.date:m,'');let n=evDay(t.getFullYear(),t.getMonth(),day);while(n<=last)n=evStep(n,day);return n};
+/* after a pause: the first day not before today, the months it lasted are not asked about */
+const evWake=r=>{let n=r.next;const t=iso(now);while(n<t)n=evStep(n,r.day);return n};
+/* the same spending written down by hand in that month (audit 27.12.2026): the category, the sum, for «Другое» the name too. What another monthly payment wrote is not it */
+const evTwin=(r,v=+r.amount)=>{const c=catOf(r.cat);return state.items.filter(i=>typeOf(i)===r.type&&!isTrip(i)&&!evOf(i)&&catOf(i.cat).id===c.id&&r2(+i.amount)===r2(v)&&String(i.date).slice(0,7)===r.next.slice(0,7)&&(!c.custom||nk(i.label)===nk(r.label))).sort(byNewest)[0]||null};
+const evShortDay=s=>dShort.format(isoToDate(s)).replace(/\.$/,'').replace(' ','\u00a0');
+/* its latest record is deleted, the earlier ones stay (audit 27.12.2026): that month is not paid — next goes back to it. Only while next is the very next month */
+const evBackOf=it=>{const r=evOf(it), m=evMates(it), k=String(it?.date).slice(0,7);return r&&m.length&&m.every(x=>x.date.slice(0,7)<k)&&evStep(k+'-01',1).slice(0,7)===r.next.slice(0,7)?r:null};
 /* one card at a time, the oldest first: written down or let go of — the next one comes */
 function evCard(){
   const r=evDue()[0];if(!r)return '';
   return `<div class="alert al-ic al-ev"><button type="button" class="ev-t" id="evOpen" aria-label="${esc(evName(r))}, ${esc(evWhen(r.next))}, ${money(+r.amount)}: изменить сумму или пропустить"><span class="al-mark" aria-hidden="true">${ICON[catOf(r.cat).id]||'•'}</span><span class="al-two"><span>${esc(evShort(r))} · ${esc(evWhen(r.next)).replace(/ /g,' ')}</span><b>${r.type==='in'?'+':'−'}${money(+r.amount)}</b></span></button><button class="primary" id="evGo">Записать</button></div>`;
 }
 function evBind(){
+  $('evAllOpen').hidden=!evList().length;
+  /* its window is open: drawn again; the payment being changed in it is gone (stopped in another open copy) — back to the list */
+  if(!$('sheet').hidden){const f=$('evEdit');if($('evRows')||f&&!evList().some(r=>r.id===f.dataset.ev)){if(!evList().length)closeSheet();else if(f)evAllSheet();else evAllFill()}}
   const r=evDue()[0];if(!r||!$('evGo'))return;
   $('evOpen').onclick=()=>evSheet(r);
-  /* more than the account holds: the window opens and says so */
-  $('evGo').onclick=()=>{if(overdraw(evRec(r)))evSheet(r,1);else{$('evGo').disabled=true;fresh();evWrite(r,+r.amount).catch(x=>{render();toast(saveErr(x))})}};
+  /* more than the account holds, or the same is written down already: the window opens and says so */
+  $('evGo').onclick=()=>{const ow=overdraw(evRec(r));if(ow||evTwin(r))evSheet(r,!!ow);else{$('evGo').disabled=true;fresh();evWrite(r,+r.amount).catch(x=>{render();toast(saveErr(x))})}};
 }
 async function evWrite(r,amount){
   const rec=evRec(r,amount), id=await store.batch(o=>{const x=evList(o.settings()).find(x=>x.id===r.id);
     /* written down or let go of in another open copy meanwhile: not twice */
-    if(!x||x.next!==r.next) return null;
+    if(!x||x.off||x.next!==r.next) return null;
     evPut(o,r.id,{amount,next:evStep(r.next,r.day)});return o.add(rec)});
   if(!id){render();return}
   const away=r.next.slice(0,7)!==iso(now).slice(0,7);
   toast(`${r.type==='in'?'Доход':'Расход'}: ${money(amount)} · ${evName(r)}${rec.acc?' · '+WNAME[rec.acc]:''}${r.next===iso(now)?'':relDay(r.next)==='вчера'?' · вчера':' · за '+dayText(r.next)}${heldNote(rec)}`,
     ()=>store.batch(o=>{o.remove(id);evPut(o,r.id,{amount:+r.amount,next:r.next})}),0,away?['Показать',()=>showMonth(r.next)]:null);
 }
-/* the record's own payment as it would be with that date: the day follows its only record, else it stays */
+/* the record's own payment as it would be with that date: the day follows its only record, else it stays (so does a day chosen in «Повторяющиеся платежи») */
 const evMates=i=>state.items.filter(x=>x.ev&&x.ev===i.ev&&x.id!==i.id);
-function evPlan(i,date){const r=evOf(i);return r&&(date===i.date||evMates(i).length)?{day:r.day,next:r.next}:{day:+date.slice(8),next:evFrom(date)}}
+function evPlan(i,date){const r=evOf(i);return r&&(date===i.date||evMates(i).length||r.day!==+i.date.slice(8))?{day:r.day,next:r.next}:{day:+date.slice(8),next:evFrom(date)}}
 function evSheet(r,warn){
   state.pend={type:r.type,scope:'own',amount:+r.amount,word:'',cat:r.cat,note:'',date:r.next};toastOff();
   sheetFrame(evName(r),null);
   $('sheetSub').textContent=[evWhen(r.next),WNAME[evAcc(r)]].filter(Boolean).join(' · ');
   $('sheetBody').innerHTML=`<form id="evForm" novalidate><label class="zpay">Сумма<input id="evAmt" class="num" inputmode="decimal" value="${vIn(+r.amount)}" autocomplete="off" aria-describedby="evErr"></label>
-    <p class="err" role="alert" id="evErr" hidden></p><button class="submit" type="submit" style="width:100%">Записать</button>
-    <div class="evacts"><button type="button" class="linkbtn" id="evSkip">Пропустить</button><button type="button" class="linkbtn" id="evStop">Больше не повторять</button></div></form>`;
+    <p class="err" role="alert" id="evErr" hidden></p><p class="evtwin" id="evTwinL" role="status" hidden></p><button class="submit" type="submit" style="width:100%">Записать</button>
+    <div class="evacts"><button type="button" class="linkbtn" id="evSkip">Пропустить</button><button type="button" class="linkbtn" id="evStop">Больше не повторять</button></div><button type="button" class="linkbtn" id="evAllGo">Все повторяющиеся</button></form>`;
   const f=$('evForm'), a=$('evAmt'), er=$('evErr'), b=f.querySelector('.submit'), say=t=>{er.textContent=t;er.hidden=!t;a.setAttribute('aria-invalid',!!t)};
-  selIn(a);overWatch(f,b,er);a.addEventListener('input',()=>say(''));
+  const twin=()=>{const t=evTwin(r,parseNum(a.value)), l=$('evTwinL');l.hidden=!t;l.textContent=t?`Похожая запись уже есть: ${evShortDay(t.date)}, ${money(+t.amount)}`:''};twin();
+  selIn(a);overWatch(f,b,er);a.addEventListener('input',()=>{say('');twin()});$('evAllGo').onclick=evAllSheet;
   const over=v=>overStop(f,overdraw(evRec(r,v)),m=>{er.textContent=m;er.hidden=false},b,'записать');
   if(warn) over(+r.amount);
   f.onsubmit=async e=>{e.preventDefault();const v=parseNum(a.value);
@@ -5665,6 +5706,44 @@ function evSheet(r,warn){
   const go=async(p,t)=>{try{await store.batch(p);closeSheet();toast(t,()=>store.batch(o=>{const l=evList(o.settings());o.patchSettings({every:[...l.filter(x=>x.id!==r.id),r]})}))}catch(x){say(saveErr(x))}};
   $('evSkip').onclick=()=>{const n=evStep(r.next,r.day);go(o=>evPut(o,r.id,{next:n}),`${evName(r)} · пропущено, следующий раз ${evWhen(n)}`)};
   $('evStop').onclick=()=>go(o=>o.patchSettings({every:evList(o.settings()).filter(x=>x.id!==r.id)}),`${evName(r)} · больше не повторяется`);
+}
+/* «Повторяющиеся платежи» (owner, 27.12.2026): all of them in one window, from «Деньги» and from the window of a card. What a month costs, then the rows; a tap changes one */
+function evAllFill(){
+  const l=evList(), on=l.filter(r=>!r.off).sort((a,b)=>a.next<b.next?-1:a.next>b.next?1:0), S=t=>on.filter(r=>r.type===t), t0=iso(now);
+  const line=(t,n)=>`<p class="evsum"><span>${n} в месяц:</span><b>${money(r2(sum(S(t))))}</b></p>`;
+  $('sheetBody').innerHTML=(S('out').length||!S('in').length?line('out','Расходы'):'')+(S('in').length?line('in','Доходы'):'')+`<div class="evl" id="evRows">${[...on,...l.filter(r=>r.off)].map(r=>{
+    const sub=[`каждое\u00a0${r.day}-е`,esc(WNAME[evAcc(r)]||''),r.off?'на\u00a0паузе':r.next===t0?'сегодня':r.next<t0?`ждёт\u00a0записи с\u00a0${evShortDay(r.next)}`:`следующий ${evShortDay(r.next)}`.replace(' ','\u00a0')].filter(Boolean).join(' · ');
+    return `<button type="button" class="ev-t evr${r.off?' off':''}" data-evr="${esc(r.id)}"><span class="al-mark" aria-hidden="true">${ICON[catOf(r.cat).id]||'•'}</span><span class="al-two"><span>${esc(evName(r))}</span><small>${sub}</small></span><b${r.type==='in'?' class="pos"':''}>${r.type==='in'?'+':'−'}${money(+r.amount)}</b></button>`}).join('')}</div>`;
+  $('sheetBody').querySelectorAll('[data-evr]').forEach(b=>b.onclick=()=>{const r=evList().find(x=>x.id===b.dataset.evr);if(r)evEditSheet(r)});
+}
+function evAllSheet(){
+  state.pend={type:'out',scope:'own',amount:0};sheetFrame('Повторяющиеся платежи',null);state.pend=null;$('sheetSub').textContent='';evAllFill();
+}
+$('evAllOpen').onclick=evAllSheet;
+function evEditSheet(r){
+  state.pend={type:r.type,scope:'own',amount:+r.amount};toastOff();sheetFrame(evName(r),evAllSheet);state.pend=null;
+  $('sheetSub').textContent=r.off?'на паузе':r.next===iso(now)?'сегодня':r.next<iso(now)?'ждёт записи с '+evShortDay(r.next):'следующий '+evShortDay(r.next);
+  const ps=state.items.filter(i=>i.ev===r.id).sort(byNewest);
+  $('sheetBody').innerHTML=`<form id="evEdit" data-ev="${esc(r.id)}" novalidate><div class="evf"><label class="zpay">Сумма<input id="evSum" class="num" inputmode="decimal" value="${vIn(+r.amount)}" autocomplete="off" aria-describedby="evEErr"></label>
+    <label class="zpay">Число месяца<input id="evDayIn" class="num" inputmode="decimal" maxlength="2" value="${r.day}" autocomplete="off" aria-describedby="evDayH evEErr"></label><small class="evdh" id="evDayH">В коротком месяце — в последний день</small></div>
+    <label class="zpay">Счёт<select id="evAccIn"><option value="">не указан</option>${EDIT_ACCS(evAcc(r)).map(([v,n])=>`<option value="${esc(v)}"${v===evAcc(r)?' selected':''}>${esc(n)}</option>`).join('')}</select></label>
+    <p class="err" role="alert" id="evEErr" hidden></p><button class="submit" type="submit" style="width:100%">Сохранить</button>
+    <div class="evacts"><button type="button" class="linkbtn" id="evPause">${r.off?'Возобновить':'Приостановить'}</button><button type="button" class="linkbtn" id="evEnd">Больше не повторять</button></div>
+    ${ps.length?`<details class="evhist"><summary>Прошлые платежи (${ps.length})</summary><div class="clist">${ps.map(i=>`<div class="crow"><span>${esc(dayText(i.date))}</span><b class="ca">${money(+i.amount||0)}</b></div>`).join('')}<div class="crow"><b>Всего</b><b class="ca">${money(r2(sum(ps)))}</b></div></div></details>`:''}</form>`;
+  const f=$('evEdit'), a=$('evSum'), d=$('evDayIn'), er=$('evEErr');
+  const say=(t,x)=>{er.textContent=t;er.hidden=!t;[a,d].forEach(y=>y.setAttribute('aria-invalid',!!t&&y===x));x?.focus({preventScroll:true})};
+  selIn(a);selIn(d);f.addEventListener('input',()=>say(''));
+  /* done — the list again; «Отменить» puts the payment back as it was */
+  const go=async(p,t)=>{try{await store.batch(p);if(evList().length)evAllSheet();else closeSheet();toast(t,()=>store.batch(o=>o.patchSettings({every:[...evList(o.settings()).filter(x=>x.id!==r.id),r]})))}catch(x){say(saveErr(x))}};
+  f.onsubmit=e=>{e.preventDefault();const v=parseNum(a.value), n=/^\d{1,2}$/.test(d.value.trim())?+d.value:0, acc=$('evAccIn').value;
+    if(!(v>0)) return say(a.value.trim()&&isNaN(v)?NUM_ERR+'.':'Введите сумму больше нуля.',a);
+    if(v>MAX_ENTRY) return say(BIG_ERR(),a);
+    if(n<1||n>31) return say('Введите число месяца от 1 до 31.',d);
+    const p={...(r2(v)!==r2(+r.amount)?{amount:r2(v)}:{}),...(acc!==evAcc(r)?{acc}:{}),...(n!==r.day?{day:n,next:evMove(r,n)}:{})};
+    if(!Object.keys(p).length) return evAllSheet();
+    go(o=>evPut(o,r.id,p),`${evName(r)} · исправлено${p.next&&!r.off?`, следующий раз ${evWhen(p.next)}`:''}`)};
+  $('evPause').onclick=()=>{const n=evWake(r);r.off?go(o=>evPut(o,r.id,{off:undefined,next:n}),`${evName(r)} · снова повторяется, следующий раз ${evWhen(n)}`):go(o=>evPut(o,r.id,{off:1}),`${evName(r)} · на паузе`)};
+  $('evEnd').onclick=()=>go(o=>o.patchSettings({every:evList(o.settings()).filter(x=>x.id!==r.id)}),`${evName(r)} · больше не повторяется`);
 }
 const relDay=s=>{const y=new Date(now);y.setDate(y.getDate()-1);return s===iso(y)?'вчера':dayText(s)};
 /* showDate (Последние записи): a record not for today says its day, so a backdated one doesn't look like today's */
@@ -5708,15 +5787,15 @@ const delItem=async(id,keep)=>{const it=state.items.find(i=>i.id===id), d=it&&re
   /* paid for the partner too: his loan and all its records (the loan, returns, садака) go with it, as delDebt takes them; keep — «Только трату» */
   const pd=!keep&&it?ptDebt(it):null, pr=pd?debtRecs(pd):[], pz=pd?debtZx(pd):[], js=x=>JSON.stringify(x);
   /* the record, its debt and its trip — one write; the trip going on again has no report any more */
-  const ev=it&&!evMates(it).length?evOf(it):null, evBack=o=>o.patchSettings({every:[...evList(o.settings()).filter(x=>x.id!==ev.id),ev]});
-  const tn=await store.batch(o=>{o.remove(id);endDel(o,it);if(ev)o.patchSettings({every:evList(o.settings()).filter(x=>x.id!==ev.id)});if(dp&&typeof dp==='object')o.updateDebt(d.id,dp);if(zx)o.patchSettings({zakat:zx.z});
+  const ev=it&&!evMates(it).length?evOf(it):null, evBack=o=>o.patchSettings({every:[...evList(o.settings()).filter(x=>x.id!==ev.id),ev]}), evB=evBackOf(it);
+  const tn=await store.batch(o=>{o.remove(id);endDel(o,it);if(ev)o.patchSettings({every:evList(o.settings()).filter(x=>x.id!==ev.id)});if(evB)evPut(o,evB.id,{next:it.date});if(dp&&typeof dp==='object')o.updateDebt(d.id,dp);if(zx)o.patchSettings({zakat:zx.z});
     if(pd){o.removeDebt(pd.id,pr.map(i=>i.id));if(pz.length){const z=o.settings().zakat||{};o.patchSettings({zakat:{...z,extra:(z.extra||[]).filter(x=>x.debt!==pd.id)}})}}
     if(tp){tripReopen(o,tp);o.patchSettings({tripReports:repList().filter(r=>Math.abs((+r.at||0)-(it.created||0))>5000)})}if(tc)repFix(o,tc,it,null,null,pd);return tc?' · итог командировки теперь '+tripCloseFix(o,tc,r2(-tripVal(it))):''});
   const zn=(zx?` · закят ${zxWhat(it)} (${money(+zx.x.amount||0)}) снят`:'')+(pz.length?` · закят с долга (${money(r2(sum(pz)))}) снят`:'')+zkMoved(zk0);
-  return it?[()=>store.batch(o=>{o.restore(it);endDel(o,it,1);if(ev)evBack(o);if(d0)o.updateDebt(d.id,d0);if(tc0)closeBack(o,tc0);if(tp)tripReopen(o,s0);if(tp||tc0)o.patchSettings({tripReports:rp0});
+  return it?[()=>store.batch(o=>{o.restore(it);endDel(o,it,1);if(ev)evBack(o);if(evB)evPut(o,evB.id,{next:evB.next});if(d0)o.updateDebt(d.id,d0);if(tc0)closeBack(o,tc0);if(tp)tripReopen(o,s0);if(tp||tc0)o.patchSettings({tripReports:rp0});
       if(zx){const z=zset();if(zxOf(it,z)<0)o.patchSettings({zakat:{...z,extra:[...(z.extra||[]),zx.x]}})}
       if(pd){o.restoreDebt(pd,pr);if(pz.length){const z=o.settings().zakat||{}, e=z.extra||[];o.patchSettings({zakat:{...z,extra:[...e,...pz.filter(x=>!e.some(y=>js(y)===js(x)))]}})}}}),
-    'Запись удалена'+(ev?' · больше не повторяется':'')+(dp&&typeof dp==='object'?debtNote({...d,...dp}):'')+(pd?` · долг удалён вместе с записями: ${pd.name} — ${money(+pd.amount||0)}`:'')+zn+tn+(tp?' · командировка снова идёт':'')]:null};
+    'Запись удалена'+(ev?' · больше не повторяется':evB&&!evB.off?' · платёж снова ждёт записи':'')+(dp&&typeof dp==='object'?debtNote({...d,...dp}):'')+(pd?` · долг удалён вместе с записями: ${pd.name} — ${money(+pd.amount||0)}`:'')+zn+tn+(tp?' · командировка снова идёт':'')]:null};
 /* the first tap on «Удалить» of a record: a loan record asks about its debt, a trip record says what happens to the trip */
 const delAsk=id=>{const it=state.items.find(i=>i.id===id), d=it&&recDebt(it);if(d&&isLoan(it)){const sh=recsShift(debtRecs(d)), w=[+d.returned>0?`${d.mine?'выплатами':'возвратами'} (${money(+d.returned)})`:'',+d.forgiven>0&&!d.mine?`садакой (${money(+d.forgiven)})`:''].filter(Boolean).join(' и ');return `Удалится и долг: ${d.name}${w?', вместе с '+w:''}.${sh?' '+sh+'.':''}${debtZxAsk(d)} Точно?`}
   const tc=it&&tripClosed(it), tp=it&&!tc&&tripEndPrev(it);
@@ -7627,7 +7706,7 @@ function normBackup(d){
   /* names not to be offered as tiles: what doesn't read is left out */
   set(st,'noTile',v=>list(v,sw).filter(x=>typeof x==='string'&&x).map(cut));
   /* the monthly payments: one that doesn't read is left out */
-  set(st,'every',v=>list(v,sw).filter(evOk).map(r=>({id:r.id,type:r.type,cat:cut(r.cat),label:cut(String(r.label||'')),note:cut(String(r.note||'')),amount:amt(r.amount,sw),acc:cut(String(r.acc||'')),day:r.day,next:r.next})));
+  set(st,'every',v=>list(v,sw).filter(evOk).map(r=>({id:r.id,type:r.type,cat:cut(r.cat),label:cut(String(r.label||'')),note:cut(String(r.note||'')),amount:amt(r.amount,sw),acc:cut(String(r.acc||'')),day:r.day,next:r.next,...(r.off?{off:1}:{})})));
   /* his category names and icons: what doesn't read is left out */
   set(st,'cats',v=>{const w='настроек категорий', c={...obj(v,w)}, nm=(o,ok)=>Object.fromEntries(Object.entries(obj(o,w)).filter(([k,x])=>ok(k)&&accName(x)).map(([k,x])=>[k,accName(x)]));
     set(c,'added',l=>list(l,w).filter(addedOk).map(a=>({id:a.id,name:accName(a.name),g:a.g,...(ICONS.includes(a.ic)?{ic:a.ic}:{}),...(TILE_C.test(a.c)?{c:a.c}:{})})));

@@ -744,6 +744,52 @@ const CROOKED = [
 ];
 const CRGOT = `const num=s=>+String(s).replace(/[^\\d,−-]/g,'').replace('−','-').replace(',','.');return {...(window.__r||{}),items:state.items.length,sber:walletValue('sber'),spent:num($('allOut')._full??$('allOut').textContent),total:num($('moneyTotal').textContent)}`;
 
+// Окно «Повторяющиеся платежи» (27.12.2026): всё через настоящие кнопки. На часах 20.11.2026, на Сбере 50 000 с 1 октября, лимит 30 000. off:1 — на паузе.
+// [что проверяем, набор, что ждём, что нажать]
+const EVR = (id, date, o) => ({ id, note: 'Интернет', date, created: at(date), type: 'out', cat: 'subs', amount: 700, acc: 'sber', ev: 'etest1', ...o });
+const EVW = EVGO + `const all=()=>(state.settings.every||[]).map(x=>[x.id.slice(-1),x.next,x.day,x.amount,x.acc,x.off?'пауза':''].join(' ').trim()).join(), txt=()=>nb($('sheetBody').innerText).replace(/\\s+/g,' ').trim();
+  const list=async()=>{setTab('money');await w(300);await go('#evAllOpen')}, row=async(id='etest1')=>{await list();await go('[data-evr="'+id+'"]')}, sub=async()=>{$('evEdit').requestSubmit();await w(900)};`;
+const EVTRIO = [EV('2026-12-05', { amount: 500.35 }), EV('2026-12-10', { id: 'etest2', note: 'Музыка', amount: 299.65, acc: '' }), EV('2026-12-01', { id: 'etest3', note: 'Зал', amount: 3500, off: 1 }), EV('2026-12-15', { id: 'etest4', type: 'in', cat: 'salary', note: '', amount: 60000 })];
+const EVWIN = [
+  // 500,35 + 299,65 = 800,00: «Зал» на паузе не считается, зарплата — отдельной строкой
+  ['сумма в месяц без паузы, доходы отдельно; пауза — последней строкой', EVS(EVTRIO), { shown: true, text: 'Расходы в месяц: 800 ₽ Доходы в месяц: 60 000 ₽ 📱 Интернет каждое 5-е · Сбербанк · следующий 5 дек −500,35 ₽ 📱 Музыка каждое 10-е · следующий 10 дек −299,65 ₽ 💼 Зарплата каждое 15-е · Сбербанк · следующий 15 дек +60 000 ₽ 📱 Зал каждое 1-е · Сбербанк · на паузе −3 500 ₽', sber: 50000, left: 30000 },
+    EVW + `r.shown=!$('evAllOpen').hidden;await list();r.text=txt();`],
+  ['повторов нет — строки на «Деньгах» нет', EVS([]), { shown: false }, EVW + `r.shown=!$('evAllOpen').hidden;`],
+  ['новая сумма, счёт и число: декабрь не пропущен, записей не прибавилось', EVS([EV('2026-12-05')], [EVR('n1', '2026-11-05')]), { all: '1 2026-12-20 20 812.35 pocket', back: true, recs: ['2026-11-05 out 700 sber'], sber: 49300, left: 29300 },
+    EVW + `await row();put($('evSum'),'812,35');put($('evDayIn'),'20');$('evAccIn').value='pocket';await sub();r.all=all();r.back=!!$('evRows');`],
+  ['число раньше сегодняшнего, а платёж этого месяца уже записан: следующий — в декабре', EVS([EV('2026-12-15')], [EVR('n1', '2026-11-15')]), { all: '1 2026-12-03 3 700 sber', card: '' }, EVW + `await row();put($('evDayIn'),'3');await sub();r.all=all();`],
+  ['запись стоит позже нового числа в том же месяце: месяц не спрашивается второй раз', EVS([EV('2026-11-25')], [EVR('n1', '2026-11-18')]), { all: '1 2026-12-10 10 700 sber', card: '' }, EVW + `await row();put($('evDayIn'),'10');await sub();r.all=all();`],
+  ['число 0, 32 и буквы, сумма 0: ошибка под полями, ничего не изменилось', EVS([EV('2026-12-05')]), { errs: [true, true, true, true], all: '1 2026-12-05 5 700 sber' },
+    EVW + `await row();r.errs=[];for(const [d,v] of [['0','700'],['32','700'],['5а','700'],['5','0']]){put($('evDayIn'),d);put($('evSum'),v);await sub();r.errs.push(!!$('evEdit')&&!$('evEErr').hidden)}r.all=all();`],
+  // пауза с 15 ноября, часы — на 10 февраля 2027: ноябрь, декабрь и январь не спрашиваются, следующий — 15 февраля
+  ['пауза: карточки нет; через три месяца «Возобновить» — ближайшая дата, прошедшие не предлагаются', EVS([EV('2026-11-15')]), { before: true, off: '1 2026-11-15 15 700 sber пауза', quiet: true, all: '1 2027-02-15 15 700 sber', card: '', recs: [] },
+    EVW + `r.before=!!$('evGo');await row();await go('#evPause',900);r.off=all();closeSheet();await w(700);` + ZCLOCK('2027-02-10T12:00:00+03:00') + `r.quiet=!$('evGo');await row();await go('#evPause',900);r.all=all();`],
+  ['«Отменить» после паузы и после «Возобновить»: дата и пауза как были', EVS([EV('2026-11-15')]), { a: '1 2026-11-15 15 700 sber', b: '1 2026-11-15 15 700 sber пауза' },
+    EVW + `await row();await go('#evPause',900);await go('#toast .undo',900);r.a=all();closeSheet();await w(700);await row();await go('#evPause',900);closeSheet();await w(700);await row();await go('#evPause',900);await go('#toast .undo',900);r.b=all();`],
+  ['«Больше не повторять»: записи целы, окно закрылось; «Отменить» возвращает повтор', EVS([EV('2026-12-05')], [EVR('n1', '2026-11-05')]), { gone: '', win: false, all: '1 2026-12-05 5 700 sber', recs: ['2026-11-05 out 700 sber'], sber: 49300 },
+    EVW + `await row();await go('#evEnd',1000);r.gone=all();r.win=!$('sheet').hidden;await go('#toast .undo',900);r.all=all();`],
+  // 700 + 650,50 + 700 = 2 050,50; чужая запись 999 не входит
+  ['«Прошлые платежи»: свёрнуты, новые сверху, итог; чужих записей нет', EVS([EV('2026-12-05')], [EVR('n1', '2026-09-05'), EVR('n2', '2026-10-05', { amount: 650.5 }), EVR('n3', '2026-11-05'), EVR('n4', '2026-11-06', { amount: 999, ev: undefined })]), { shut: true, text: 'Прошлые платежи (3) 5 ноября 700 ₽ 5 октября 650,50 ₽ 5 сентября 700 ₽ Всего 2 050,50 ₽' },
+    EVW + `await row();const h=document.querySelector('.evhist');r.shut=!h.open;h.querySelector('summary').click();await w(200);r.text=nb(h.innerText).replace(/\\s+/g,' ').trim();`],
+  // 50 000 − 700 вручную; второе «Записать» — в окне, не запрещено: ещё −700
+  ['тот же платёж уже записан вручную: «Записать» открывает окно со строкой, записи нет; там — записывает', EVS([EV('2026-11-15')], [EVR('n1', '2026-11-05', { ev: undefined })]), { line: 'Похожая запись уже есть: 5 нояб, 700 ₽', n: 1, other: true, same: false, recs: ['2026-11-05 out 700 sber', '2026-11-15 out 700 sber'], sber: 48600 },
+    EVW + `await go('#evGo');r.line=nb($('evTwinL').textContent);r.n=state.items.length;put($('evAmt'),'701');r.other=$('evTwinL').hidden;put($('evAmt'),'700');r.same=$('evTwinL').hidden;$('evForm').requestSubmit();await w(900);`],
+  ['не похожи: другой месяц, другая сумма, другой повтор, «Другое» с другим названием — пишет сразу', EVS([EV('2026-11-15', { cat: 'other', label: 'Няня', note: '' }), EV('2026-12-15', { id: 'etest2', cat: 'other', label: 'Няня' })],
+    [EVR('n1', '2026-10-05', { cat: 'other', label: 'Няня', ev: undefined }), EVR('n2', '2026-11-05', { cat: 'other', label: 'Няня', amount: 701, ev: undefined }), EVR('n3', '2026-11-15', { cat: 'other', label: 'Няня', ev: 'etest2' }), EVR('n4', '2026-11-05', { cat: 'other', label: 'Подарок', ev: undefined })]), { n: 5, win: false },
+    EVW + `await go('#evGo',900);r.n=state.items.length;r.win=!$('sheet').hidden;`],
+  ['удалена последняя запись из двух: месяц снова ждёт; «Отменить» — как было', EVS([EV('2026-12-15')], [EVR('n1', '2026-10-15'), EVR('n2', '2026-11-15')]), { del: '1 2026-11-15 15 700 sber', wait: true, msg: 'Запись удалена · платёж снова ждёт записиОтменить', all: '1 2026-12-15 15 700 sber', recs: ['2026-10-15 out 700 sber', '2026-11-15 out 700 sber'], card: '' },
+    EVW + `await go('#recent [data-act="n2"]');await go('#recent [data-id="n2"]');await go('#recent [data-id="n2"]',900);r.del=all();r.wait=!!$('evGo');r.msg=nb($('toast').textContent);await go('#toast .undo',900);r.all=all();`],
+  ['удалена не последняя запись: дата следующего та же', EVS([EV('2026-12-15')], [EVR('n1', '2026-10-15'), EVR('n2', '2026-11-15')]), { all: '1 2026-12-15 15 700 sber', card: '' }, EVW + `await delItem('n1');render();await w(300);r.all=all();`],
+  ['31-е: 31 января → 28 февраля → 31 марта', EVS([EV('2027-01-31')]), { recs: ['2027-01-31 out 700 sber', '2027-02-28 out 700 sber', '2027-03-31 out 700 sber'], next: ['2027-04-30 700'], card: '' }, EVW + ZCLOCK('2027-04-10T12:00:00+03:00') + `for(let i=0;i<3;i++)await go('#evGo',900);`],
+  ['високосный 2028-й: 31 января → 29 февраля', EVS([EV('2028-01-31')]), { recs: ['2028-01-31 out 700 sber'], next: ['2028-02-29 700'] }, EVW + ZCLOCK('2028-02-10T12:00:00+03:00') + `await go('#evGo',900);`],
+  ['число меняется на 31 в феврале: 28 февраля, потом 31 марта', EVS([EV('2027-02-10')], [EVR('n1', '2027-01-10')]), { a: '1 2027-02-28 31 700 sber', b: '1 2027-03-31 31 700 sber' },
+    EVW + ZCLOCK('2027-02-05T12:00:00+03:00') + `await row();put($('evDayIn'),'31');await sub();r.a=all();closeSheet();await w(700);` + ZCLOCK('2027-02-28T12:00:00+03:00') + `await go('#evGo',900);r.b=all();`],
+  ['сумма из окна не сбивается правкой комментария записи, пауза тоже', EVS([EV('2026-12-05', { amount: 900, off: 1 })], [EVR('n1', '2026-11-05')]), { all: '1 2026-12-05 5 900 sber пауза' }, EVW + `await edit(e=>put(e.note,'Интернет дома'));r.all=all();`],
+  ['копия туда и обратно: пауза на месте; старая копия без неё — повтор идёт', EVS([EV('2026-12-05', { off: 1 }), EV('2026-12-10', { id: 'etest2' })], [EVR('n1', '2026-11-05')]), { copy: [1, null], keys: false, all: '1 2026-12-05 5 700 sber пауза,2 2026-12-10 10 700 sber' },
+    EVW + `const f=JSON.stringify({app:'moi-rashody',version:1,items:state.items,debts:[],settings:state.settings}), n=normBackup(JSON.parse(f)).settings.every;r.copy=n.map(x=>x.off??null);r.keys='off' in n[1];
+    const dt=new DataTransfer();dt.items.add(new File([f],'k.json',{type:'application/json'}));$('restoreFile').files=dt.files;$('restoreFile').dispatchEvent(new Event('change'));await w(900);$('restoreBtn').click();await w(900);r.all=all();`]
+];
+
 const BLOCKS = [
   ['Закят и долги', ZAKAT, ZGOT, name => `state.tab='debts';state.editing='de-d1';render();const f=document.querySelector('form[data-deform]');f.elements.who.value=${JSON.stringify(name)};f.requestSubmit();return 1`],
   ['Кривой файл и копейки при сверке', CROOKED, CRGOT, LIMACT],
@@ -760,6 +806,7 @@ const BLOCKS = [
   ['Файл со старого адреса', MOVES, UPDGOT, LIMACT],
   ['Срок возврата долга', DUES, DUEGOT, LIMACT],
   ['Повторяющиеся платежи', EVERY, EVGOT, LIMACT],
+  ['Окно повторяющихся платежей', EVWIN, EVGOT, LIMACT],
   ['Итоги за год и таблицы', YEARS, YEARGOT, YEARACT],
   ['Закят: строка заранее и «Не знаю дату»', ZSOONS, ZSOONGOT, LIMACT],
   ['Скрытая сумма и что входит в лимит', VEILS, VEILGOT, VEILACT],
