@@ -3,6 +3,7 @@
 // оплата и «Пересчитать» закята с кнопками провала ниже нисаба — 10, «+ Получено» командировочные — 2,
 // выключатели разделов и сумма командировочных — 18, первый запуск (шаги нового человека) — 3, лимит по месяцам — 8, копия перед обновлением — 3,
 // файл со старого адреса — 2,
+// архив поездок (название, среднее за день, «Все поездки») — 18,
 // срок закята заранее и «Не знаю дату» — 12, срок возврата долга — 9, итоги за год и таблицы за месяц, год и всё время — 8, свой лимит у категории — 14, с каких доходов откладывать — 12, код на вход и пароль на копию — 8,
 // поиск и фильтры в «Записях» — 16, один счёт уже выбран и своя плитка из «Другого» — 13, каждый на своём наборе записей;
 // в конце свои клавиатуры — нажатия в режиме телефона (12 проверок) — и двойное нажатие на новой записи (6 проверок).
@@ -879,6 +880,67 @@ const FIND = [
   ['командировки выключены: «Чьи» нет', { ...FSEED, settings: { ...FSEED.settings, showTrips: false } }, { sf: false, t: true }, FOPEN + `$('fltBtn').click();await w(500);r.sf=!!$('fltForm').elements.sf;r.t=!!$('fltForm').elements.t;`]
 ];
 const FINDGOT = `const n=$('fltBtn').querySelector('.flt-n');return {...(window.__r||{}),chips:$('findFlt').hidden?'':String($('findFlt').textContent).replace(/[\\u00a0\\u202f]/g,' '),n:n.hidden?'':n.textContent,win:!$('fltModal').hidden}`;
+// Архив поездок (27.12.2026): хранятся все отчёты, у поездки может быть название, среднее за день, «Все поездки» по годам.
+// AR — закончившиеся поездки, как их сохраняет приложение: [начало, конец, выдано, траты, название, есть ли отчёт]. [что проверяем, набор, что ждём, что нажать]
+const AR = (list, x = {}) => { const items = [], tripReports = []; let end = 0, tripStart = null;
+  list.forEach(([a, b, allow, outs, name, rep], k) => { const e = at(b, 20), left = allow - outs.reduce((s, o) => s + o[2], 0), nm = name ? { tripName: name } : {};
+    items.push(tp(a, 't_allow', allow, 'in'), ...outs.map(o => tp(...o)), { ...rec(b, { type: 'in', cat: 'trip_left', amount: left, acc: '', created: e, tripPrev: { tripStart, tripEnd: end, tripBegun: at(a, 8) }, ...nm }), id: 'E' + k });
+    if (rep) tripReports.push({ at: e, from: a, to: b, begun: a, allow, start: 0, over: 0, cats: outs.map(o => [o[1], o[2]]), left, ...(name ? { name } : {}) });
+    tripStart = { amount: 0, at: e, day: b }; end = e; });
+  return { items, debts: [], settings: { budget: 30000, limitSet: true, lastBackup: NOW, tripStart, tripEnd: end, tripReports, ...x } }; };
+const A25 = ['2025-03-02', '2025-03-09', 20000, [['2025-03-03', 't_flat', 9000], ['2025-03-05', 't_grocery', 3200.5]], '', true],
+  AUFA = ['2025-12-26', '2026-01-04', 28500, [['2025-12-28', 't_flat', 18000], ['2026-01-02', 't_taxi', 2400]], 'Уфа', true],
+  ASAM = ['2026-08-05', '2026-08-15', 28500, [['2026-08-06', 't_flat', 15000]], '', false],
+  AKAZ = ['2026-11-03', '2026-11-14', 28500, [['2026-11-04', 't_flat', 18000], ['2026-11-06', 't_grocery', 5200], ['2026-11-09', 't_taxi', 1300]], 'Казань', true];
+const ASTAT = `setTab('stats');state.statView='trip';render();await w(200);`, AEND = `$('tEnd').click();await w(700);$('tEnd').click();await w(700);`,
+  ANAME = (go, v) => `$('${go}').click();await w(300);r.was=$('nmInput').value;$('nmInput').value=${JSON.stringify(v)};$('nmForm').requestSubmit();await w(500);`,
+  ALIST = `$('tripAllGo').click();await w(300);r.years=[...document.querySelectorAll('#sheetBody .tripy')].map(x=>nb(x.textContent));r.list=[...document.querySelectorAll('#sheetBody .tripr')].map(x=>[...x.children].map(y=>nb(y.textContent)).join(' | '));`,
+  ACARD = `r.nav=nb($('tNavT').textContent);r.card=[...$('tripStat').querySelectorAll('.tr2')].map(x=>nb(x.textContent));`, AUNDO = `$('toast').querySelector('[data-u]').click();await w(600);`,
+  AWIN = `r.title=nb($('sheetTitle').textContent);r.sub=nb($('sheetSub').textContent);r.avg=nb([...document.querySelectorAll('#sheetBody .zrow')].find(x=>x.textContent.startsWith('В среднем'))?.textContent||'');`;
+const AGO = TS([tp('2026-11-01', 't_allow', 28500, 'in'), tp('2026-11-03', 't_flat', 13000), tp('2026-11-05', 't_grocery', 4321.5)], []);
+// первая поездка, отчёт выпал: на начало вписано 10 000, потрачено 4 000
+const ASTART = x => { const s = AR([['2026-10-05', '2026-10-09', 0, [['2026-10-06', 't_taxi', -6000]], '', false]]); s.items = [...x, { ...s.items[2], amount: x.reduce((v, i) => v + (i.type === 'in' ? i.amount : -i.amount), x.some(i => i.type === 'in') ? 0 : 10000) }]; return s; };
+const APREV = (s, amount, h) => { s.items[s.items.length - 1].tripPrev = { tripStart: { amount, at: at('2026-10-06', h), day: '2026-10-06' }, tripEnd: 0, tripBegun: at('2026-10-05', 8) }; return s; };
+const ARCHIVE = [
+  // первая 1–20 ноября, ещё 11 по одному дню — 31 день; такси 100, 200 … 1 200 без командировочных: в сумме 7 800; раньше оставались последние 10 отчётов
+  ['12 поездок подряд кнопками: отчёты у всех, видны все, отчёт первой открывается', TS([], []), { reps: 12, n: 12, first: '1–20 ноя | 100 ₽ | 5 ₽ в день', years: ['2026 · 12 поездок · 31 день 7 800 ₽'], title: 'Командировка: 1 нояб. — 20 нояб. 2026', spent: ['Потрачено', 100], back: 12 },
+    ASTAT + `const skip=()=>{const D=Date;window.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+864e5)}static now(){return D.now()+864e5}}};
+    for(let k=1;k<=12;k++){if(k>1){skip();refreshToday();$('tBegin').click();await w(60)}await store.add({type:'out',scope:'trip',cat:'t_taxi',amount:100*k,acc:'tbank',date:today(),note:'',created:Date.now()});await w(30);$('tEnd').click();await w(650);$('tEnd').click();await w(150);closeSheet();await w(300)}` +
+    ALIST + `r.reps=repList().length;r.n=r.list.length;r.first=r.list[11];document.querySelectorAll('#sheetBody .tripr')[11].click();await w(400);` + AWIN + `r.spent=repLines(repList().find(x=>x.at===state.repSheet.at))[1].slice(0,2);$('sheetBack').click();await w(300);r.back=document.querySelectorAll('#sheetBody .tripr').length;`],
+  // 2026: Уфа 20 400 (10 дней: 26 декабря — 4 января, год — по окончанию) + 15 000 (11 дней) + Казань 24 500 (12 дней) = 59 900, 33 дня; 2025: 12 200,50 за 8 дней
+  // в день, вниз до рубля: 24 500 / 12 = 2 041; 15 000 / 11 = 1 363; 20 400 / 10 = 2 040; 12 200,50 / 8 = 1 525
+  ['«Все поездки» по годам: год — по окончанию, итоги года', AR([A25, AUFA, ASAM, AKAZ]), { years: ['2026 · 3 поездки · 33 дня 59 900 ₽', '2025 · 1 поездка · 8 дней 12 200,50 ₽'],
+    list: ['Казань | 24 500 ₽ | 3–14 ноя | 2 041 ₽ в день', '5–15 авг | 15 000 ₽ | 1 363 ₽ в день', 'Уфа | 20 400 ₽ | 26 дек – 4 янв | 2 040 ₽ в день', '2–9 мар | 12 200,50 ₽ | 1 525 ₽ в день'] }, ASTAT + ALIST],
+  ['идущая поездка стоит сверху и в итог года не входит', { ...AR([AKAZ]), items: [...AR([AKAZ]).items, tp('2026-11-18', 't_taxi', 700)], settings: { ...AR([AKAZ]).settings, tripBegun: at('2026-11-17', 8), tripName: 'Самара' } },
+    { years: ['2026 · 1 поездка · 12 дней 24 500 ₽'], list: ['Самара | 700 ₽ | с 17 ноя · идёт', 'Казань | 24 500 ₽ | 3–14 ноя | 2 041 ₽ в день'] }, ASTAT + ALIST],
+  ['одна поездка: ссылки «Все поездки» нет; нажатие на поездку без отчёта открывает её карточку', AR([ASAM, AKAZ]), { nav: '5 августа — 15 августа', card: ['Выдано28 500 ₽', 'Потрачено15 000 ₽'], shut: true, one: false },
+    ASTAT + ALIST + `document.querySelectorAll('#sheetBody .tripr')[1].click();await w(700);` + ACARD + `r.shut=$('sheet').hidden;const s=state.items;state.items=s.filter(i=>i.date>'2026-09');render();r.one=!!$('tripAllGo');state.items=s;render();`],
+  // 24 500 / 12 = 2 041,666… → 2 041,67
+  ['отчёт: среднее за день до копейки, название в заголовке и в тексте «Поделиться»', AR([AKAZ]), { title: 'Казань', sub: '3 нояб. — 14 нояб. 2026', avg: 'В среднем за день12 дней2 041,67 ₽', text: ['Командировка «Казань»: 3 нояб. — 14 нояб. 2026', 'В среднем за день: 2 041,67 ₽ (12 дней)'] },
+    ASTAT + `$('tRep').click();await w(400);` + AWIN + `{const t=nb(repText(repList()[0])).split('\\n');r.text=[t[0],t.find(x=>x.startsWith('В среднем'))]}`],
+  // своя часть 7 500 за 20 дней (1–20 ноября) = 375
+  ['среднее за день — с вашей части, без доли напарника', TRIPS[2][1], { avg: 'В среднем за день20 дней375 ₽', title: 'Командировка: 1 нояб. — 20 нояб. 2026' }, ASTAT + AEND + AWIN],
+  // 10 000 − 4 000 = 6 000
+  ['без отчёта: «Выдано» — вписанный на начало остаток 10 000, а не 0', APREV(ASTART([tp('2026-10-07', 't_taxi', 4000)]), 10000, 8), { card: ['Выдано10 000 ₽', 'Потрачено4 000 ₽'], end: 6000 }, ASTAT + ACARD + `r.end=state.items.find(i=>i.cat==='trip_left').amount;`],
+  // 28 500 − 5 000, вписано 23 500, потом − 4 000: выдано 28 500 (как в отчёте), остаток 19 500
+  ['без отчёта: остаток вписан посреди поездки — «Выдано» 28 500, не дважды', APREV(ASTART([tp('2026-10-05', 't_allow', 28500, 'in'), tp('2026-10-05', 't_flat', 5000), tp('2026-10-07', 't_taxi', 4000)]), 23500, 12), { card: ['Выдано28 500 ₽', 'Потрачено9 000 ₽'], end: 19500 }, ASTAT + ACARD + `r.end=state.items.find(i=>i.cat==='trip_left').amount;`],
+  // 28 500 − 13 000 − 4 321,50 = 11 178,50, как без названия
+  ['название идущей поездки переживает «Закончилась», новая начинается без названия', AGO, { was: '', rec: ['Казань, Самара', 11178.5], rep: 'Казань, Самара', title: 'Казань, Самара', set: '', income: 11178.5, next: 'Подписать поездку' },
+    ASTAT + ANAME('tripNmGo', '  Казань,   Самара ') + AEND + AWIN + `closeSheet();await w(700);$('tBegin').click();await w(300);r.next=$('tripNmGo').textContent;`],
+  ['«Отменить» после «Закончилась» возвращает название — и то, что поправили уже в отчёте', AGO, { set: 'Самара', left: 11178.5, on: true, reps: 0, rec: null, income: 0 }, ASTAT + ANAME('tripNmGo', 'Казань') + AEND + ANAME('repName', 'Самара') + AUNDO],
+  ['итог удалён — поездка снова идёт с названием; «Отменить» возвращает и итог, и название', AGO, { mid: ['Казань', true, 0], set: '', rec: ['Казань', 11178.5], rep: 'Казань', income: 11178.5, on: false },
+    ASTAT + ANAME('tripNmGo', 'Казань') + AEND + `closeSheet();await w(400);const u=await delItem(state.items.find(i=>i.cat==='trip_left').id);await w(200);r.mid=[state.settings.tripName,!!tripOn(),repList().length];await u[0]();await w(300);`],
+  ['«Началась» и сразу «Закончилась» без трат: название снято, «Отменить» возвращает', TS([], []), { mid: null, set: 'Казань', on: true }, ASTAT + ANAME('tripNmGo', 'Казань') + AEND + `r.mid=state.settings.tripName;` + AUNDO],
+  ['копия туда и обратно: название в записи, в отчёте и у идущей', { ...AR([AUFA, AKAZ]), settings: { ...AR([AUFA, AKAZ]).settings, tripBegun: at('2026-11-17', 8), tripName: 'Самара' } }, { set: 'Самара', names: ['Уфа', 'Казань'], rnames: ['Уфа', 'Казань'] }, LOAD({}) + YES],
+  ['подписана прошлая поездка с отчётом: запись и отчёт вместе, итог тот же', AR([A25, AKAZ]), { was: 'Казань', names: ['', 'Казань и Уфа'], rnames: ['', 'Казань и Уфа'], title: 'Казань и Уфа', income: 4000 }, ASTAT + `$('tRep').click();await w(300);` + ANAME('repName', 'Казань и Уфа') + AWIN],
+  ['подписана прошлая поездка без отчёта; пустое поле снимает название', AR([ASAM, AKAZ]), { nav: 'Самара', names: ['Самара', ''], rnames: [''] }, ASTAT + ANAME('tripNmGo', '') + `$('tPrev').click();await w(200);` + ANAME('tripNmGo', 'Самара') + ACARD],
+  ['копия с мусором в названиях загружается: не текст — без названия, длинное — 40 знаков', AR([AUFA, AKAZ]), { set: '', names: ['', 'я'.repeat(40)], rnames: ['', ''], n: 9 },
+    PICK(`(()=>{const f=JSON.parse(${FILE1({})}), e=f.items.filter(i=>i.tripPrev);e[0].tripName={a:1};e[1].tripName='я'.repeat(5000);f.settings.tripName=[7];f.settings.tripReports[0].name=5;f.settings.tripReports[1].name={};return JSON.stringify(f)})()`) + YES + `r.n=state.items.length;`],
+  ['мусор в сохранённых данных: приложение открывается, названия нет', (() => { const s = AR([AUFA, AKAZ], { tripBegun: at('2026-11-17', 8), tripName: { a: 1 } }); s.items.filter(i => i.tripPrev)[0].tripName = 5; return s; })(), { set: '', names: ['', 'Казань'], go: 'Подписать поездку' }, ASTAT + `r.go=$('tripNmGo').textContent;`],
+  ['в копии 210 отчётов: остаются последние 200', AR([AKAZ]), { reps: 200, last: at('2026-11-14', 20) }, PICK(`(()=>{const f=JSON.parse(${FILE1({})}), x=f.settings.tripReports[0];f.settings.tripReports=[...Array(210)].map((_,k)=>({...x,at:x.at-(209-k)*864e5}));return JSON.stringify(f)})()`) + YES + `r.last=repList().pop().at;`]
+];
+const ARGOT = `const num=s=>+String(s).replace(/[^\\d,−-]/g,'').replace('−','-').replace(',','.'), e=tripEnds(), x=e[e.length-1], q=repList(), p=q[q.length-1];
+  return {reps:q.length,names:e.map(i=>i.tripName||''),rnames:q.map(y=>y.name||''),set:state.settings.tripName||'',rec:x?[x.tripName||'',x.amount]:null,rep:p?.name||'',left:tripBalance(),on:!!tripOn(),income:num($('incomeTotal')._full??$('incomeTotal').textContent),...(window.__r||{})}`;
 
 const BLOCKS = [
   ['Закят и долги', ZAKAT, ZGOT, name => `state.tab='debts';state.editing='de-d1';render();const f=document.querySelector('form[data-deform]');f.elements.who.value=${JSON.stringify(name)};f.requestSubmit();return 1`],
@@ -905,7 +967,8 @@ const BLOCKS = [
   ['Код на вход и пароль на копию', GUARD, UPDGOT, LIMACT],
   ['Один счёт и своя плитка', QUICK, QGOT, LIMACT],
   ['Окно цифр', FIG, UPDGOT, LIMACT],
-  ['Поиск и фильтры', FIND, FINDGOT, LIMACT]
+  ['Поиск и фильтры', FIND, FINDGOT, LIMACT],
+  ['Архив поездок', ARCHIVE, ARGOT, LIMACT]
 ];
 const BASE = 'Суммы', KEYB = 'Клавиатуры', TWICE = 'Двойное нажатие на шагах новой записи';
 const want = g => !ONLY || g.toLowerCase().includes(ONLY);

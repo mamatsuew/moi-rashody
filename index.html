@@ -355,7 +355,7 @@ input,textarea{-webkit-touch-callout:default;-webkit-user-select:text;user-selec
 /* the year's spending in the black look: the light wine of the month's «Расходы» */
 [data-theme="dark"] .ycard .yout b{color:var(--burgundy-light)}
 @media(max-width:359px){.ymon{column-gap:14px;padding-inline:10px}.ymon>*{font-size:12px;gap:3px}.ymon[data-long]>*{font-size:11px;letter-spacing:-.02em}}
-.tnav-t b{display:block;font-family:var(--f-display);font-size:15px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.tnav-t b{display:block;overflow-wrap:anywhere;font-family:var(--f-display);font-size:15px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
 .tnav-t small{display:block;margin-top:3px;font-size:12px;color:var(--muted)}
 .bdwrap .bd{gap:6px}
 #breakdown .bd h3,#tripBreakdown .bd h3,#incomeBreakdown>h2,[data-sv="broker"] .bd h3,#tripCard>h2{margin:0 0 0 2px;font-size:var(--fs-xs);line-height:1.2}
@@ -427,6 +427,10 @@ input,textarea{-webkit-touch-callout:default;-webkit-user-select:text;user-selec
 #tripStat .tacts>:last-child:nth-child(odd){grid-column:1/-1}
 /* the blue look: the plates of the actions are lighter than the card and have a thin edge, else they melt into it (owner, 14.11.2026) */
 :root[data-theme="light"] #tripStat .tacts button:not(#tEnd):not(#tBegin){background:color-mix(in srgb,var(--ink) 13%,var(--surface));box-shadow:inset 0 0 0 1px var(--field-line)}
+/* the quiet line at the card's foot: the trip's name (or «Подписать поездку») and «Все поездки» */
+#tripStat .tripft{display:flex;justify-content:space-between;align-items:center;gap:12px;grid-column:1/-1;contain:inline-size}
+#tripStat .tripft .linkbtn{margin:0;padding:6px 2px;min-height:var(--h-m);font-size:14px;min-width:0}
+#tripStat .tripft #tripAllGo{flex:none;margin-left:auto}
 .wallets{display:flex;flex-direction:column;gap:var(--gap-stack)}
 .wgroup{display:flex;flex-direction:column;gap:var(--sp-2)}
 /* «Деньги»: each group (Карты, Наличные, Накопления) is a card, its name and sum on top, its accounts as small blocks inside it */
@@ -1323,6 +1327,18 @@ details.more{background:var(--surface);border:1px solid var(--card-line);border-
 .zcats .zrow>div>span{color:var(--muted)}
 .repacts{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
 .repacts>button{flex:1 1 0;min-height:var(--h-l)}
+.repnm{align-self:center;margin:0;padding:6px 12px;text-align:center}
+/* «Все поездки»: a year with its sum, under it its trips — the name and the sum, the days and a day's average under them */
+.tripy,.tripr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:baseline}
+.sheet-body .tripy{margin:0;padding:14px 0 6px;font-size:12px;line-height:1.35;color:var(--muted);border-bottom:1px solid var(--line)}
+.sheet-body .tripy:first-child{padding-top:0}
+.tripy b,.tripr b{font-family:var(--f-num);font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;justify-self:end}
+.tripr{width:100%;min-height:var(--h-l);padding:9px 0;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;font-size:var(--fs-base);line-height:1.3;text-align:left}
+.tripr:last-child{border-bottom:0}
+.tripr span{min-width:0;overflow-wrap:anywhere}
+.tripr small{font-size:12px;color:var(--muted)}
+.tripr .tripd{grid-column:2;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tripr:active{opacity:.6}
 /* on its own line: the longer «Было … → станет …» stays where the finger is */
 .zk .acts #zRe{flex:1 0 100%;text-align:left;padding:6px;margin-left:-6px}
 .zdates .zd{align-items:flex-end;text-align:right}
@@ -2957,6 +2973,9 @@ function applyAccs(a=state.settings.accounts||{}){
     /* the account the app picks is the list's default: else the update check takes it for one Али picked and never reloads */
     for(const o of s.options)o.defaultSelected=o.selected}
 }
+/* a trip's name — one text for what he calls it and its cities («Казань, Самара»), not required: up to 40 characters; '' — none, or it doesn't read.
+   While the trip goes on it is settings.tripName, then tripName of its result record and name of its report */
+const TRIP_NM=40, tripNm=s=>typeof s==='string'?s.replace(/\s+/g,' ').trim().slice(0,TRIP_NM).replace(/[\ud800-\udbff]$/,'').trim():'';
 const isTrip=i=>i.scope==='trip'||['trip','tripin'].includes(catOf(i.cat).g);
 const cvar=id=>`var(--${catOf(id).c})`;
 const fmt=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
@@ -3029,6 +3048,7 @@ function localStore(){
        A sum that is not there at all (null) becomes 0 too: it stayed null, and the notice «поставлено 0 ₽» came back at every start */
     const num=v=>{const n=typeof v==='number'?v:typeof v==='string'?parseNum(v,9):NaN;return Number.isFinite(n)&&n>=0?n:null};
     healed=0;healedSum=0;o.items=o.items.filter(obj).map(i=>{const a=num(i.amount);if(a===null){healedSum++;const v=typeof i.amount==='string'||typeof i.amount==='number'?String(i.amount).trim().slice(0,24):'';if(v&&(i.note==null||typeof i.note==='string'))i={...i,note:(i.note?i.note+' · ':'')+`сумма была «${v}»`}}if(a!==i.amount||a===null)i={...i,amount:a??0};
+      if(i.tripName!=null&&tripNm(i.tripName)!==i.tripName)i={...i,tripName:tripNm(i.tripName)||undefined};
       if(isoOk(i.date))return i;healed++;const c=+i.created;return {...i,date:iso(c>0?new Date(c):new Date())}});
     o.debts=o.debts.filter(obj).map(x=>{const y=x.date==null||isoOk(x.date)?{...x}:(({date,...r})=>r)(x);if(typeof y.name!=='string'||!y.name.trim())y.name='Без имени';if('due' in y&&!isoOk(y.due))delete y.due;return y});
     /* the zakat: a date or price that doesn't read goes; a year without its date goes whole (it can't be placed); a debt's zakat gets today */
@@ -3045,6 +3065,8 @@ function localStore(){
       o.settings={...o.settings,zakat:y}}
     /* «Командировка началась» (tripBegun): a moment the app saved, or nothing — anything else goes (only a mark: no money moves with it), and he is told */
     healedT=0;const tb=o.settings.tripBegun;if(tb!=null&&!(typeof tb==='number'&&Number.isFinite(tb)&&tb>0&&tb<=8.64e15)){const {tripBegun,...rest}=o.settings;o.settings=rest;healedT=1}
+    /* a trip's name that doesn't read goes: only words */
+    const tn=o.settings.tripName;if(tn!=null&&tripNm(tn)!==tn)o.settings={...o.settings,tripName:tripNm(tn)||null};
     /* the broker settings (only data damaged by hand — the app and a loaded copy never hold such): a % change that isn't {pct, from} goes —
        the lists of records hung on it («Загружаю записи…»); a debt typed in «Сверить» that doesn't read goes too — the debt is counted
        from the records again, it was shown as 0. He is told */
@@ -3674,13 +3696,16 @@ const zeroEnd=i=>TRIP_END.includes(catOf(i.cat).id)&&!(Math.abs(+i.amount||0)>=0
 /* what a record does to the trip money: + came in, − spent */
 const tripVal=i=>isTrip(i)?(typeOf(i)==='in'?1:typeOf(i)==='out'?-1:0)*(+i.amount||0):0;
 /* the trip as it was before it ended: its start balance and the end of the trip before it — o: the same write as the record change */
-const tripReopen=(o,p)=>o.patchSettings({tripStart:p.tripStart||null,tripEnd:+p.tripEnd||0,tripBegun:+p.tripBegun>0?+p.tripBegun:null});
+const tripReopen=(o,p)=>o.patchSettings({tripStart:p.tripStart||null,tripEnd:+p.tripEnd||0,tripBegun:+p.tripBegun>0?+p.tripBegun:null,tripName:tripNm(p.tripName)||null});
+/* the results of the ended trips, the oldest first */
+const tripEnds=()=>state.items.filter(x=>TRIP_END.includes(catOf(x.cat).id)).sort((a,b)=>(a.created||0)-(b.created||0));
 /* a record of a trip that already ended → the record that holds that trip's result
-   (none if the trip balance typed back then already held this record, or the record is from a trip before that one — its result was deleted) */
-function tripClosed(i){
+   (none if the trip balance typed back then already held this record, or the record is from a trip before that one — its result was deleted).
+   es: tripEnds, for a caller that asks about every record — made anew for each, 200 trips and 5 000 records took half a second */
+function tripClosed(i,es){
   const end=+state.settings.tripEnd||0, c=+i.pastTrip||i.created||0;
   if(!isTrip(i)||!end||c>end+(+i.pastTrip?5000:0)) return null;
-  const x=state.items.filter(x=>TRIP_END.includes(catOf(x.cat).id)&&(x.created||0)>=c).sort((a,b)=>(a.created||0)-(b.created||0))[0], p=x?.tripPrev;
+  const x=(es||tripEnds()).find(x=>(x.created||0)>=c), p=x?.tripPrev;
   return x&&!(p&&(c<=(+p.tripEnd||0)||(p.tripStart&&inAnchor(i,tripAnc(p.tripStart,p.tripEnd)))))?x:null;
 }
 /* the «Добавлено на командировку» «Указать остаток» writes for an overspend while a trip goes on: its tripPrev holds the balance typed with it,
@@ -3737,10 +3762,10 @@ const endDel=(o,x,back)=>{if(x)brokerFix(o,back?null:x,back?x:null)};
 /* the latest «Командировка закончилась» record: deleting it opens that trip again — as it was (tripPrev), or for an older record from its result.
    Not once a trip balance was typed after it («Сверить»): that typed balance stays */
 function tripEndPrev(it){
-  const end=+state.settings.tripEnd||0, c=it.created||0, p=it.tripPrev, st=state.settings.tripStart, tb=tripOn()||null; /* tb: a start marked since that trip ended — kept when that trip had no mark of its own */
+  const end=+state.settings.tripEnd||0, c=it.created||0, p=it.tripPrev, st=state.settings.tripStart, tb=tripOn()||null, tripName=tripNm(it.tripName)||state.settings.tripName||null; /* tb: a start marked since that trip ended — kept when that trip had no mark of its own; its name alike */
   if(!TRIP_END.includes(catOf(it.cat).id)||tripSync(it)||!end||Math.abs(end-c)>5000||(st&&(+st.amount||Math.abs((st.at||0)-end)>5000))) return null;
-  if(p&&typeof p==='object'&&(p.tripStart==null||typeof p.tripStart.amount==='number')) return {tripStart:p.tripStart||null,tripEnd:+p.tripEnd||0,tripBegun:+p.tripBegun>0?+p.tripBegun:tb};
-  return {tripStart:{amount:closeAfter(it,0),at:c},tripEnd:state.items.filter(x=>x!==it&&TRIP_END.includes(catOf(x.cat).id)&&(x.created||0)<c).reduce((m,x)=>Math.max(m,x.created||0),0),tripBegun:tb};
+  if(p&&typeof p==='object'&&(p.tripStart==null||typeof p.tripStart.amount==='number')) return {tripStart:p.tripStart||null,tripEnd:+p.tripEnd||0,tripBegun:+p.tripBegun>0?+p.tripBegun:tb,tripName};
+  return {tripStart:{amount:closeAfter(it,0),at:c},tripEnd:state.items.filter(x=>x!==it&&TRIP_END.includes(catOf(x.cat).id)&&(x.created||0)<c).reduce((m,x)=>Math.max(m,x.created||0),0),tripBegun:tb,tripName};
 }
 /* the trip as deleting its result opens it again (tp, see tripEndPrev): its balance counted from the records, as the trip line will show it —
    not the result's own sum, which may have been changed by hand or kept by a change saved without «Поправить итог на разницу» */
@@ -3802,17 +3827,18 @@ function renderTripLine(){
   else l.innerHTML=col('осталось',kop(money(left)),'good');
 }
 /* ---------- the trip report ----------
-   «Командировка закончилась» shows it; Итоги opens the last one again. Kept in settings.tripReports (the last 10), as it was the day the trip
+   «Командировка закончилась» shows it; Итоги opens the last one again. Kept in settings.tripReports (the last REP_MAX), as it was the day the trip
    ended: money given, what was spent by category (his part only), the partner's part he paid, the result. How much the partner has returned
    since is read from his debts as they are now; a record of that trip saved, changed or deleted afterwards moves it with the result (repFix) */
 /* a stored report as the window reads it, or null: its days must read; a sum that doesn't read is 0, a category line or a partner's
    name that doesn't read is left out (damaged saved data, a copy from elsewhere) — the window never breaks on it */
+const REP_MAX=200;
 function repClean(r){
   const day=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&iso(isoToDate(s))===s, n=v=>{const x=+v;return Number.isFinite(x)?r2(x):0};
   if(!r||typeof r!=='object'||Array.isArray(r)||!day(r.from)||!day(r.to)||!Array.isArray(r.cats)) return null;
   const o={...r,at:n(r.at),allow:n(r.allow),start:n(r.start),over:n(r.over),left:n(r.left),
     cats:r.cats.filter(c=>Array.isArray(c)&&typeof c[0]==='string'&&Number.isFinite(+c[1])).map(c=>[c[0],r2(+c[1])])}, p=r.partner;
-  delete o.partner;if(!day(o.begun))delete o.begun;
+  delete o.partner;if(!day(o.begun))delete o.begun;if(tripNm(r.name))o.name=tripNm(r.name);else delete o.name;
   /* back: what was given back to the employer — a sum, or not there */
   if(n(r.back)>=0.005)o.back=n(r.back);else delete o.back;
   /* hand: what he changed the result by himself in «Записи» (repHand) — a number, or not there */
@@ -3839,13 +3865,13 @@ function repPre(){
   return all.filter(i=>(i.created||0)>cut);
 }
 function tripReport(at,left){
-  const st=state.settings.tripStart, pre=repPre(), first=pre.length&&!+state.settings.tripEnd, b0=pre.some(i=>typeOf(i)==='in')?0:+st?.amount||0, after=[...pre,...tripAfter()], outs=after.filter(i=>typeOf(i)==='out'&&!isBack(i)), bk=r2(sum(after.filter(isBack))), by={}, tb=tripOn(), bd=tb?anchorDay({at:tb}):'';
+  const st=state.settings.tripStart, pre=repPre(), first=pre.length&&!+state.settings.tripEnd, b0=pre.some(i=>typeOf(i)==='in')?0:+st?.amount||0, after=[...pre,...tripAfter()], outs=after.filter(i=>typeOf(i)==='out'&&!isBack(i)), bk=r2(sum(after.filter(isBack))), by={}, tb=tripOn(), bd=tb?anchorDay({at:tb}):'', nm=tripNm(state.settings.tripName);
   for(const i of outs){const c=catOf(i.cat).id;by[c]=r2((by[c]||0)+(+i.amount||0))}
   /* from the day it began («Командировка началась» — kept as begun), else from the first record of this trip (or the trip money typed for it); to today */
   const ds=after.map(i=>i.date).filter(s=>typeof s==='string'&&s<=iso(now));if(b0>0&&st.at) ds.push(anchorDay(st));
   /* the partner's part of what he paid for both («Заплатил и за напарника»): the loans saved with this trip's records */
   const cs=new Set(outs.map(i=>i.created||0)), pd=state.debts.filter(d=>d.trip&&!d.mine&&cs.has(+d.created||0));
-  return {at,from:bd||ds.sort()[0]||iso(now),to:iso(now),...(bd?{begun:bd}:{}),...(first?{pre:1}:{}),allow:r2(sum(after.filter(i=>typeOf(i)==='in'))),start:r2(Math.max(0,b0)),over:r2(Math.max(0,-b0)),
+  return {at,...(nm?{name:nm}:{}),from:bd||ds.sort()[0]||iso(now),to:iso(now),...(bd?{begun:bd}:{}),...(first?{pre:1}:{}),allow:r2(sum(after.filter(i=>typeOf(i)==='in'))),start:r2(Math.max(0,b0)),over:r2(Math.max(0,-b0)),
     cats:Object.entries(by).sort((a,b)=>b[1]-a[1]||byRank(a[0],b[0])),left:r2(left),...(bk?{back:bk}:{}),
     ...(pd.length?{partner:{ids:pd.map(d=>d.id),names:[...new Set(pd.map(d=>d.name.trim()))],amount:r2(sum(pd)),ret:r2(pd.reduce((s,d)=>s+(+d.returned||0),0)),left:r2(pd.reduce((s,d)=>s+debtLeft(d),0))}}:{})};
 }
@@ -3876,11 +3902,17 @@ function repHand(o,a,b){
   r.left=L;r.hand=r2((+r.hand||0)+d);if(Math.abs(r.hand)<0.005)delete r.hand;
   o.patchSettings({tripReports:rs.map((y,j)=>j===k?r:y)});
 }
-/* «Командировка: 3 окт. — 15 окт. 2026» (the year after the first day too when the trip went over the New Year); the dates stay on one line */
-function repTitle(r){
+/* «Командировка: 3 окт. — 15 окт. 2026» (the year after the first day too when the trip went over the New Year); the dates stay on one line.
+   Named: «Командировка «Казань»: …» in the shared text; in the window the name is the title, the dates (repDays) stand under it */
+const repTitle=r=>`Командировка${r.name?` «${r.name}»`:''}: `+repDays(r);
+function repDays(r){
   const a=isoToDate(r.from), b=isoToDate(r.to), d=x=>dShort.format(x).replace(/ /g,' ');
-  return 'Командировка: '+(r.from===r.to?'':d(a)+(a.getFullYear()!==b.getFullYear()?' '+a.getFullYear():'')+' — ')+d(b)+' '+b.getFullYear();
+  return (r.from===r.to?'':d(a)+(a.getFullYear()!==b.getFullYear()?' '+a.getFullYear():'')+' — ')+d(b)+' '+b.getFullYear();
 }
+/* the days of a trip, the first and the last both counted */
+const tripDays=(from,to)=>Math.max(1,Math.round((Date.parse(to)-Date.parse(from))/864e5)+1||1), daysTxt=n=>`${n} ${plural(n,'день','дня','дней')}`;
+/* «Потрачено» of a report: its categories (his part only) and the overspend the trip was opened again with */
+const repSpent=r=>r2(r.cats.reduce((s,c)=>s+(+c[1]||0),0)+Math.max(0,+r.over||0));
 /* what the window and the shared text both say: [label, sum, note, kind] — kind: 'sum' the result, 'cat' a category under «Потрачено» */
 /* «Добавлено на командировку» saved with a balance typed in a trip at an overspend (tripSync) — his own money put into that trip: found by the
    records, between the end before that trip (its result's tripPrev) and its end; none when its result record is gone, or no trip ended
@@ -3894,7 +3926,7 @@ function repLines(r){
   const gn=p?.gone||[], pr=p&&((ds.length||gn.length)&&ds.every(Boolean)?{ret:r2(ds.reduce((s,d)=>s+(+d.returned||0),0)+gn.reduce((s,g)=>s+g.ret,0)),left:r2(ds.reduce((s,d)=>s+debtLeft(d),0)+gn.reduce((s,g)=>s+g.left,0))}:{ret:+p.ret||0,left:+p.left||0});
   /* his sum and name too: a debt changed after the trip left the old ones here — «должен 6 500 · вернул 1 000, осталось 4 000» (audit 23.12.2026) */
   const pl=p&&ds.length&&ds.every(Boolean), pa=pl?r2(ds.reduce((s,d)=>s+(+d.amount||0),0)+gn.reduce((s,g)=>s+g.amount,0)):+p?.amount||0, pn=pl&&!gn.length?[...new Set(ds.map(d=>d.name.trim()))]:p?.names||[], pf=pl?r2(pa-pr.ret-pr.left):0;
-  const cats=[...r.cats.map(([c,v])=>[catOf(c).name,+v||0]),...(+r.over>0?[['Перерасход на начало',+r.over]]:[])], spent=r2(cats.reduce((s,x)=>s+x[1],0)), L=+r.left||0, bk=+r.back||0;
+  const cats=[...r.cats.map(([c,v])=>[catOf(c).name,+v||0]),...(+r.over>0?[['Перерасход на начало',+r.over]]:[])], spent=repSpent(r), L=+r.left||0, bk=+r.back||0;
   /* what a balance typed in the trip corrected: the result less what came in and went out (0 in a report of a trip without one);
      of it, his own money put in for an overspend then («Добавлено на командировку» saved with that balance) is a line of its own */
   const f0=r2(L-((+r.allow||0)+(+r.start||0)-spent-bk)), tu=Math.abs(f0)>=0.005?repTopUp(r):0, h=+r.hand||0, fx=r2(f0-tu-h);
@@ -3907,18 +3939,22 @@ function repLines(r){
     ...(Math.abs(h)>=0.005?[['Итог исправлен вручную',h,h>0?'итог больше, чем по записям':'итог меньше, чем по записям','fix']]:[]),
     L>=0.005?['Остаток — в доходы',L,'','sum good']:L<=-0.005?['Перерасход — из своих денег',-L,'','sum bad']:bk>=0.005?['Остаток — возвращён работодателю',bk,'','sum']:['Остаток',0,'командировочные потрачены ровно','sum']];
 }
+/* the same with «В среднем за день» after what was spent: «Потрачено» over the days of the trip, to the kopeck */
+const repAll=r=>{const l=repLines(r), v=repSpent(r), n=tripDays(r.from,r.to);if(v>=0.005)l.splice(2+l.filter(x=>x[3]==='cat').length,0,['В среднем за день',r2(v/n),daysTxt(n)]);return l};
 /* a line's sum: the correction at a typed balance has its sign (+ more money than by the records) */
 const repSum=(v,k)=>(k==='fix'&&v>0?'+':'')+money(v);
 function repFill(r){
-  const ls=repLines(r), cs=ls.filter(l=>l[3]==='cat');
-  $('sheetTitle').textContent=repTitle(r);$('sheetSub').textContent='';
+  const ls=repAll(r), cs=ls.filter(l=>l[3]==='cat');
+  $('sheetTitle').textContent=r.name||repTitle(r);$('sheetSub').textContent=r.name?repDays(r).replace(/.—./,' — '):'';
   $('sheetBody').innerHTML=`<div class="zcard">${ls.filter(l=>l[3]!=='cat').map(([n,v,s,k])=>zRow(esc(n),repSum(v,k),esc(s),k&&k!=='fix'?'zsum'+(k.includes('good')?' zgood':k.includes('bad')?' zbad':''):n==='Потрачено'&&cs.length?'zp':'')
     +(n==='Потрачено'&&cs.length?`<div class="zcats">${cs.map(([c,cv])=>zRow(esc(c),money(cv))).join('')}</div>`:'')).join('')}</div>
-    <div class="repacts"><button type="button" class="primary" id="repShare">Поделиться</button><button type="button" class="ghost" id="repClose">Закрыть</button></div>`;
+    <div class="repacts"><button type="button" class="primary" id="repShare">Поделиться</button><button type="button" class="ghost" id="repClose">Закрыть</button></div>
+    <button type="button" class="linkbtn repnm" id="repName" aria-haspopup="dialog">${r.name?'Изменить название':'Подписать поездку'}</button>`;
   $('repShare').onclick=()=>repShare(r);$('repClose').onclick=closeSheet;
+  $('repName').onclick=()=>{const x=repEnd(r), back=state.repSheet?.back;$('sheet').hidden=true;state.repSheet=null;tripNmOpen({id:x?.id,at:r.at,rep:1,back})};
 }
 /* the same report as plain text, for a message */
-const repText=r=>[repTitle(r).replace(/ /g,' '),'',...repLines(r).map(([n,v,s,k])=>(k==='cat'?'   ':'')+`${n}${k==='cat'?' —':':'} ${repSum(v,k)}${s?` (${s==='только ваша часть'?'моя часть':s})`:''}`)].join('\n');
+const repText=r=>[repTitle(r).replace(/ /g,' '),'',...repAll(r).map(([n,v,s,k])=>(k==='cat'?'   ':'')+`${n}${k==='cat'?' —':':'} ${repSum(v,k)}${s?` (${s==='только ваша часть'?'моя часть':s})`:''}`)].join('\n');
 /* «Поделиться»: the phone's share sheet with the text (called right in the tap — Safari asks for that); closed — nothing more.
    No share sheet (or it failed): the text goes to the clipboard — at once through a hidden field, still inside the tap; only if that
    didn't work, the clipboard API, waited on for a moment (a browser may ask about it and never answer) */
@@ -3933,20 +3969,62 @@ async function repShare(r){
   toast(ok?'Отчёт скопирован':'Не получилось поделиться отчётом. Попробуйте ещё раз.');
 }
 /* the report window over the page: the same as the limit window — ✕, the backdrop and Esc close it, the focus goes back */
-function repSheet(r){
-  state.pend=null;state.catSheet=null;state.limSheet=null;state.repSheet={at:r.at};
+/* back: opened from «Все поездки» — ‹ goes back to that list */
+function repSheet(r,back){
+  state.pend=null;state.catSheet=null;state.limSheet=null;state.repSheet={at:r.at,back};
   $('sheet').classList.remove('centered');
-  $('sheet').classList.remove('cats');$('sheetBack').style.visibility='hidden';$('sheetBack').onclick=null;
+  $('sheet').classList.remove('cats');$('sheetBack').style.visibility=back?'visible':'hidden';$('sheetBack').onclick=back?()=>tripsSheet(true):null;
   repFill(r);$('sheet').hidden=false;
   fresh();dlgSync();$('sheetTitle').focus({preventScroll:true});
   $('sheet').querySelector('.sheet-panel').scrollTop=0;
 }
+/* the result record of a report's trip, or none (deleted) */
+const repEnd=r=>tripEnds().filter(x=>!tripSync(x)&&Math.abs((x.created||0)-r.at)<=5000).sort((a,b)=>Math.abs((a.created||0)-r.at)-Math.abs((b.created||0)-r.at))[0];
+/* the window of a trip's name (state.tnm). cur: the trip going on; else its result record (id) and its report (at) — either may be missing.
+   rep: opened from the report — closed, it goes back there. A message with «Отменить» goes, as when a limit is typed (it would put an old
+   name back); that of «Закончилась» stays — it keeps the name (tripClose) */
+function tripNmOpen(w){if(!$('toast').querySelector('[data-rep]'))toastOff();fresh();state.tnm=w;state.editing='tname';render();const x=$('nmInput');x?.focus({preventScroll:true});x?.setSelectionRange(x.value.length,x.value.length)}
+const tripNmGone=w=>w.cur?!tripOn():!(w.id&&state.items.some(i=>i.id===w.id))&&!(w.at!=null&&repList().some(r=>r.at===w.at));
+const tripNmNow=w=>tripNm(w.cur?state.settings.tripName:state.items.find(i=>i.id===w.id)?.tripName)||(w.at!=null&&repList().find(r=>r.at===w.at)?.name)||'';
+/* the window goes; the report it was opened from comes back */
+function tripNmOut(w){fresh();state.editing=null;state.tnm=null;render();const r=w?.rep&&repList().find(x=>x.at===w.at);if(r)repSheet(r,w.back)}
+/* the name saved, an empty one — taken off: the result record and the report in one write */
+const tripNmSave=(w,v)=>store.batch(o=>{const nm=tripNm(v);
+  if(w.cur){o.patchSettings({tripName:nm||null});return}
+  if(w.id) o.update(w.id,{tripName:nm||undefined});
+  const rs=o.settings().tripReports, k=w.at!=null&&Array.isArray(rs)?rs.findIndex(y=>repClean(y)?.at===w.at):-1;
+  if(k>=0) o.patchSettings({tripReports:rs.map((y,j)=>j===k?{...y,name:nm||undefined}:y)})});
+/* «Все поездки» (the same window as the report): a line for each — its name (its days, if it has none), what was spent, a day's average (down to the ruble; none for a day's trip) — by the
+   years they ended in, the newest first, each year with its sum; the one going on stands on top, in no year. A line opens that trip: its
+   report, or its card when there is no report any more */
+const MON3=['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+const daysShort=(a,b)=>{const [x,y]=[a,b].map(isoToDate), d=t=>`${t.getDate()}\u00a0${MON3[t.getMonth()]}`;return a===b?d(y):a.slice(0,7)===b.slice(0,7)?`${x.getDate()}–${d(y)}`:`${d(x)} – ${d(y)}`};
+function tripsFill(){
+  const on=tripOn(), ys=new Map(), rows=[], all=tripList();
+  all.forEach((t,k)=>{if(t.cur&&!on)return;const {from,to}=tripSpan(t), spent=t.cur?tripNow().spent:t.rep?repSpent(t.rep):r2(sum(tripOuts(t)));
+    rows.unshift({k,t,from,to,spent,days:t.cur?0:tripDays(from||to,to)})});
+  for(const x of rows){const y=x.t.cur?'':x.to.slice(0,4);ys.set(y,[...(ys.get(y)||[]),x])}
+  const row=({k,t,from,to,spent,days})=>{const nm=tripNmOf(t), d=t.cur?`с\u00a0${daysShort(from,from)} · идёт`:daysShort(from||to,to), named=nm||t.cur;
+    return `<button type="button" class="tripr" data-tripk="${k}"><span>${named?esc(nm||'Командировка'):d}</span><b>${money(spent)}</b>${named?`<small>${d}</small>`:''}${days>1&&spent>=0.005?`<small class="tripd">${money(Math.floor(r2(spent/days)))} в\u00a0день</small>`:''}</button>`};
+  $('sheetTitle').textContent='Все поездки';$('sheetSub').textContent='';
+  $('sheetBody').innerHTML=[...ys].map(([y,l])=>(y?`<h3 class="tripy"><span>${y} · ${l.length}\u00a0${plural(l.length,'поездка','поездки','поездок')} · ${NB(daysTxt(l.reduce((s,x)=>s+x.days,0)))}</span> <b>${money(r2(l.reduce((s,x)=>s+x.spent,0)))}</b></h3>`:'')+l.map(row).join('')).join('');
+  $('sheetBody').querySelectorAll('[data-tripk]').forEach(b=>b.onclick=()=>{const x=rows.find(x=>x.k===+b.dataset.tripk), r=x.t.rep;
+    state.tripsY=$('sheetBody').scrollTop;state.repSheet=null;state.tripI=x.k<all.length-1?x.k:null;render();syncStatsViewport();r?repSheet(r,true):closeSheet()});
+}
+/* back: from a report opened here — the list stands where it was left */
+function tripsSheet(back){
+  state.pend=null;state.catSheet=null;state.limSheet=null;state.repSheet={list:1};
+  $('sheet').classList.remove('centered');$('sheet').classList.add('cats');$('sheetBack').style.visibility='hidden';$('sheetBack').onclick=null;
+  tripsFill();$('sheet').hidden=false;
+  fresh();dlgSync();$('sheetTitle').focus({preventScroll:true});
+  $('sheetBody').scrollTop=back===true?state.tripsY||0:0;
+}
 /* «Командировка» on Итоги: the trips paged through with ‹ › whatever the month (owner, 05.12.2026) — the ended ones oldest first, each by its
-   result record (its records: those tripClosed gives it; its report: the one of that moment, the last 10 are kept), then the one going on —
+   result record (its records: those tripClosed gives it; its report: the one of that moment, the last REP_MAX are kept), then the one going on —
    the same records as its report (tripReport). Between trips (none begun, nothing in a new one yet) the last ended one is the last */
 function tripList(){
-  const ends=state.items.filter(x=>TRIP_END.includes(catOf(x.cat).id)&&!tripSync(x)).sort((a,b)=>(a.created||0)-(b.created||0)), reps=repList(), by=new Map(ends.map(x=>[x.id,[]]));
-  for(const i of state.items){const x=isTrip(i)&&tripClosed(i);if(x&&by.has(x.id))by.get(x.id).push(i);
+  const es=tripEnds(), ends=es.filter(x=>!tripSync(x)), reps=repList(), by=new Map(ends.map(x=>[x.id,[]]));
+  for(const i of state.items){const x=isTrip(i)&&tripClosed(i,es);if(x&&by.has(x.id))by.get(x.id).push(i);
     /* held by a balance typed in that trip («Сверить»): not tripClosed's — changing it doesn't move the result — but it is that trip's all the same, as in its report (audit 23.12.2026) */
     else if(!x&&isTrip(i)){const c=+i.pastTrip||i.created||0, e=ends.find(x=>(x.created||0)>=c), p=e?.tripPrev;
       if(p?.tripStart&&c>(+p.tripEnd||0)&&(+p.tripEnd||c>=(+p.tripBegun||Infinity))&&inAnchor(i,tripAnc(p.tripStart,p.tripEnd)))by.get(e.id).push(i)}}
@@ -3957,12 +4035,29 @@ function tripList(){
   if(cur.length||tripOn()||!l.length||Math.abs(tripBalance())>=0.005) l.push({recs:cur,cur:true});
   return l;
 }
+/* a trip of that list: what was spent in it, its name, its first and last day (none yet: the one going on; no first day: no records) */
+const tripOuts=t=>t.recs.filter(i=>typeOf(i)==='out'&&!isBack(i));
+const tripNmOf=t=>tripNm(t.cur?state.settings.tripName:t.end.tripName)||t.rep?.name||'';
+function tripSpan(t){
+  const ds=t.recs.map(i=>i.date).filter(s=>typeof s==='string').sort(), on=t.cur&&tripOn();
+  return {from:t.rep?.from||(on?anchorDay({at:on}):ds[0]),to:t.cur?'':t.rep?.to||t.end.date};
+}
+/* «Выдано» of an ended trip with no report any more — by the rule of its report (tripReport): the balance it began with (its result's
+   tripPrev), unless trip money came before that balance was typed in it, and what came. The first trip: the money right before its mark too (repPre) */
+function tripGot(t){
+  const p=t.end.tripPrev, st=p?.tripStart&&tripAnc(p.tripStart,p.tripEnd);let ins=t.recs.filter(i=>typeOf(i)==='in');
+  if(!st) return r2(sum(ins));
+  /* saved after the trip ended, dated before that balance was typed: held by it, the result didn't move */
+  ins=ins.filter(i=>!inAnchor(i,st)||(i.created||0)<=(t.end.created||0));
+  if(!+p.tripEnd&&+p.tripBegun>0){const all=state.items.filter(i=>isTrip(i)&&(i.created||0)<=(t.end.created||0)&&inAnchor(i,st)), cut=all.reduce((m,i)=>typeOf(i)==='out'&&(i.created||0)<+p.tripBegun?Math.max(m,i.created||0):m,0);
+    ins=[...new Set([...ins,...all.filter(i=>typeOf(i)==='in'&&(i.created||0)>cut)])]}
+  return r2((ins.some(i=>inAnchor(i,st))?0:Math.max(0,+st.amount||0))+sum(ins));
+}
 /* the trip shown: state.tripI, or the last one (null — back to it on every other tab) */
 function tripShown(){
-  const l=tripList(), k=Math.min(Math.max(state.tripI??l.length-1,0),l.length-1), t=l[k], ds=t.recs.map(i=>i.date).filter(s=>typeof s==='string').sort();
-  const on=t.cur&&tripOn(), from=t.rep?.from||(on?anchorDay({at:on}):ds[0]), to=t.cur?'':t.rep?.to||t.end.date;
+  const l=tripList(), k=Math.min(Math.max(state.tripI??l.length-1,0),l.length-1), t=l[k], {from,to}=tripSpan(t);
   const label=from?(t.cur?`${dayText(from)} — сейчас`:from===to?dayText(from):`${dayText(from)} — ${dayText(to)}`):'командировка';
-  return {...t,k,n:l.length,outs:t.recs.filter(i=>typeOf(i)==='out'&&!isBack(i)),past:!t.cur,label};
+  return {...t,k,n:l.length,name:tripNmOf(t),all:l.filter(x=>!x.cur).length+(tripOn()?1:0),outs:tripOuts(t),past:!t.cur,label};
 }
 /* the trip ends: its result, the mark off, the report — one write (b: the button tapped). opt: from the window «Остаток» — acc: the account
    the rest went back from (then it is no income: a «Возврат остатка» and a result of 0 ₽), v: the sum that window showed, keep: whose the rest
@@ -3971,7 +4066,7 @@ async function tripClose(b,opt={}){
   const st=state.settings.tripStart, on=tripOn(), got=tripNow().got, v=r2(tripBalance()), z=Math.abs(v)<0.005, back=opt.acc!==undefined;
   /* another open copy of the app changed the trip under the window */
   if(opt.v!==undefined&&(!on||Math.abs(opt.v-v)>=0.005)){closeSheet();toast('Командировка изменилась — проверьте остаток и нажмите «Закончилась» ещё раз');return}
-  b.disabled=true;const d=today(), od=overDay(d), at=Date.now(), prev={tripStart:st||null,tripEnd:+state.settings.tripEnd||0,tripBegun:on||null}, rep=tripReport(at,back?0:v), rp0=state.settings.tripReports, tl0=state.settings.tripLeft??null;
+  b.disabled=true;const d=today(), od=overDay(d), at=Date.now(), prev={tripStart:st||null,tripEnd:+state.settings.tripEnd||0,tripBegun:on||null}, rep=tripReport(at,back?0:v), rp0=state.settings.tripReports, tl0=state.settings.tripLeft??null, nm=tripNm(state.settings.tripName);
   if(back) rep.back=r2((+rep.back||0)+v);
   let bid=null;
   try{
@@ -3979,8 +4074,8 @@ async function tripClose(b,opt={}){
     const id=await store.batch(o=>{
       /* given back: off that account a moment before the end, so it is this trip's — which then ends at 0 ₽, as one spent to the kopeck (zeroEnd) */
       if(back) bid=o.add({type:'out',scope:'trip',cat:'t_back',amount:v,acc:opt.acc,date:d,note:'',created:at-1});
-      const id=o.add(v>0||z?{type:'in',cat:'trip_left',amount:z||back?0:v,acc:'',date:d,note:'командировка закончилась — остаток стал личным',created:at,tripPrev:prev}
-      :{type:'out',cat:'trip_extra',amount:-v,acc:'',date:od,note:'командировочных не хватило — добавлено из своих',created:at,tripPrev:prev});o.patchSettings({tripStart:{amount:0,at,day:iso(new Date(at))},tripEnd:at,tripBegun:null,tripReports:[...repList(),rep].slice(-10),...(opt.keep?{tripLeft:opt.keep}:{})});return id});
+      const id=o.add(v>0||z?{type:'in',cat:'trip_left',amount:z||back?0:v,acc:'',date:d,note:'командировка закончилась — остаток стал личным',created:at,tripPrev:prev,...(nm?{tripName:nm}:{})}
+      :{type:'out',cat:'trip_extra',amount:-v,acc:'',date:od,note:'командировочных не хватило — добавлено из своих',created:at,tripPrev:prev,...(nm?{tripName:nm}:{})});o.patchSettings({tripStart:{amount:0,at,day:iso(new Date(at))},tripEnd:at,tripBegun:null,tripName:null,tripReports:[...repList(),rep].slice(-REP_MAX),...(opt.keep?{tripLeft:opt.keep}:{})});return id});
     const pct=brokerPctAt(at);
     /* the report comes up at once; «Отменить» in the message over it opens the trip again and takes the report away (the window closes).
        Closed, it gives the focus to «Отчёт по прошлой командировке» — «Командировка закончилась» is gone */
@@ -3988,7 +4083,7 @@ async function tripClose(b,opt={}){
     toast(back?`Остаток ${money(v)} возвращён · ${WNAME[opt.acc]||''}`:z?'Командировка закрыта: командировочные потрачены ровно':v>0?`Остаток ${money(v)} записан в доходы${pct&&state.settings.showBroker!==false?` · ${pctT(pct)} на брокер`:''}`:!got?`Командировочные не внесены — ${money(-v)} записаны в расходы из своих денег, входят в лимит месяца`:`Перерасход ${money(-v)} записан в расходы из своих денег, входит в лимит месяца${od!==d?' · за '+dayText(od):''}`,
       /* the report closes (renderTrip) and its link may be gone: the focus goes to «Командировка закончилась», drawn again —
          unless it is somewhere else on the page by now (left in the closed report window it is lost: the browser takes it to the page's start) */
-      ()=>store.batch(o=>{if(id){endDel(o,state.items.find(i=>i.id===id));o.remove(id)}if(bid)o.remove(bid);tripReopen(o,prev);o.patchSettings({tripReports:rp0,...(opt.keep?{tripLeft:tl0}:{})})})
+      ()=>store.batch(o=>{const x=state.items.find(i=>i.id===id);if(id){endDel(o,x);o.remove(id)}if(bid)o.remove(bid);tripReopen(o,{...prev,tripName:x?x.tripName:nm});/* named in the report since: that name */o.patchSettings({tripReports:rp0,...(opt.keep?{tripLeft:tl0}:{})})})
         .then(()=>{const a=document.activeElement, t=$('tEnd');if((!a||a===document.body||a.closest('[hidden]')||$('tripStat').contains(a))&&t?.getClientRects().length)t.focus({preventScroll:true})}));
     /* its «Отменить» is in the report window's round of Tab (keydown) — this message's only */
     $('toast').querySelector('.undo')?.setAttribute('data-rep','');
@@ -4012,27 +4107,45 @@ function leftAcc(ask){
   $('sheetBody').innerHTML=accPicker('accGo','Записать','<p class="tlnote">Ещё не вернули? Закройте окно и нажмите «Закончилась», когда вернёте.</p>');
   bindAccPicker('accGo',acc=>`Записать −${money(v)} · ${ACC_NAME[acc]}`,acc=>tripClose($('accGo'),{v,acc,...(ask?{keep:'back'}:{})}),()=>v);
 }
+/* a window of the trip card, drawn into #tripWinHost */
+const tripWin=(id,title,field,btn,note)=>`<div class="wmodal" role="dialog" aria-modal="true" aria-labelledby="${id}T"><div class="sheet-bg" data-tclose></div>
+  <form class="wallet-edit" id="${id}Form" novalidate><div class="dp-head"><div class="dp-t"><b id="${id}T" tabindex="-1">${title}</b></div><button type="button" class="dp-x" data-tclose aria-label="Закрыть">✕</button></div>${field}<p class="err" role="alert" id="${id}Err" hidden></p>${note?`<p>${note}</p>`:''}
+  ${btn?`<div class="row"><button class="primary" type="submit">${btn}</button><button class="linkbtn" type="button" data-tclose>Отмена</button></div>`:''}</form></div>`;
+/* the window of a trip's name (tripNmOpen), drawn with the card; its trip gone meanwhile («Отменить», another copy of the app) — it closes */
+function tripNmWin(){
+  if(state.editing!=='tname') return;
+  const w=state.tnm;if(!w||tripNmGone(w)){state.editing=null;state.tnm=null;return}
+  const host=$('tripWinHost');
+  host.insertAdjacentHTML('beforeend',tripWin('nm','Название поездки',`<input id="nmInput" maxlength="${TRIP_NM}" placeholder="Например, Казань, Самара" value="${esc(tripNmNow(w))}" aria-label="Название поездки" autocomplete="off">`,'Сохранить',''));
+  $('nmForm').onsubmit=async e=>{e.preventDefault();const v=$('nmInput').value, b=e.currentTarget.querySelector('.primary');b.disabled=true;
+    try{await tripNmSave(w,v);tripNmOut(w)}catch(x){const er=$('nmErr');b.disabled=false;if(er){er.textContent=saveErr(x);er.hidden=false}}};
+  host.querySelectorAll('[data-tclose]').forEach(x=>x.onclick=()=>modalOut(x.closest('.wmodal'),()=>tripNmOut(w)));
+}
 function renderTrip(){
   const box=$('tripStat'), host=$('tripWinHost'), st=state.settings.tripStart;
   host.innerHTML='';
   const bal=tripBalance();
   /* the report window follows a change made in another copy of the app (the partner's returns); its trip opened again («Отменить») —
      it closes once the card is drawn anew, so the focus goes back to the link drawn there */
-  if(state.repSheet&&!$('sheet').hidden){const r=repList().find(x=>x.at===state.repSheet.at);if(r)repFill(r);else queueMicrotask(()=>{if(state.repSheet&&!repList().some(x=>x.at===state.repSheet.at))closeSheet()})}
+  if(state.repSheet?.list&&!$('sheet').hidden) tripsFill();
+  else if(state.repSheet&&!$('sheet').hidden){const r=repList().find(x=>x.at===state.repSheet.at);if(r)repFill(r);else queueMicrotask(()=>{if(state.repSheet&&!repList().some(x=>x.at===state.repSheet.at))closeSheet()})}
   /* ‹ ›: shown once there is more than one trip; a button at the end goes grey and the focus moves to the other one */
   const t=tripShown(), go=d=>{state.tripI=t.k+d;render();syncStatsViewport();const b=$(d<0?'tPrev':'tNext');if(b.disabled)$(d<0?'tNext':'tPrev').focus({preventScroll:true})};
-  $('tripNav').hidden=t.n<2;$('tNavT').textContent=t.label;$('tNavS').textContent=`${t.cur?(tripOn()?'идёт':'эта командировка'):'закончилась'} · ${t.k+1} из ${t.n}`;
+  $('tripNav').hidden=t.n<2;$('tNavT').textContent=t.name||t.label;$('tNavS').textContent=`${t.name?t.label:t.cur?(tripOn()?'идёт':'эта командировка'):'закончилась'} · ${t.k+1} из ${t.n}`;
   $('tPrev').disabled=t.k<=0;$('tNext').disabled=t.k>=t.n-1;$('tPrev').onclick=()=>go(-1);$('tNext').onclick=()=>go(1);
+  /* the quiet line at the card's foot: the trip's name (an ended one's, or that of the one going on) and all the trips, once there are two */
+  const nmW=t.past?{id:t.end.id,at:t.rep?.at}:tripOn()?{cur:1}:null, foot=nmW||t.all>1?`<div class="tripft">${nmW?`<button type="button" class="linkbtn" id="tripNmGo" aria-haspopup="dialog"${t.name?` aria-label="${esc(t.name)} — изменить название поездки"`:''}>${t.name?esc(t.name):'Подписать поездку'}</button>`:''}${t.all>1?'<button type="button" class="linkbtn" id="tripAllGo" aria-haspopup="dialog">Все поездки</button>':''}</div>`:'',
+    footOn=()=>{if($('tripNmGo'))$('tripNmGo').onclick=()=>tripNmOpen(nmW);if($('tripAllGo'))$('tripAllGo').onclick=tripsSheet};
   /* an ended trip: how it ended, what came and went; its report window if it is still kept. The last one between trips (nothing newer
      to page to) keeps the buttons of the trip to come under it — «Началась», «+ Получено» start the next one */
   let pastTop='';
   if(t.past){
-    const x=t.end, v=r2(+x.amount||0), bk=r2(sum(t.recs.filter(isBack))), r=t.rep, ins=t.recs.filter(i=>typeOf(i)==='in'), av=r?r2((+r.start||0)+(+r.allow||0)):r2(sum(ins));
+    const x=t.end, v=r2(+x.amount||0), bk=r2(sum(t.recs.filter(isBack))), r=t.rep, av=r?r2((+r.start||0)+(+r.allow||0)):tripGot(t);
     pastTop=`<span>${v<0.005?bk?'Остаток возвращён':'Командировочные потрачены ровно':catOf(x.cat).id==='trip_left'?'Остаток стал доходом':'Добавлено из своих'}</span>${v<0.005&&!bk?'':`<b>${money(v<0.005?bk:v)}</b>`}<small>${esc(t.label)}</small>
       <div class="trows${bk&&v>=0.005?' three':''}"><div class="tr2"><span>Выдано</span><b>${money(av)}</b></div><div class="tr2"><span>Потрачено</span><b>${money(sum(t.outs))}</b></div>${bk&&v>=0.005?`<div class="tr2"><span>Возвращено</span><b>${money(bk)}</b></div>`:''}</div>`;
     if(t.k<t.n-1){
-      box.innerHTML=pastTop+(r?'<div class="acts tacts"><button class="linkbtn" id="tRepK" aria-haspopup="dialog" aria-label="Отчёт по этой командировке">Отчёт</button></div>':'');
-      if(r) $('tRepK').onclick=()=>repSheet(r);
+      box.innerHTML=pastTop+(r?'<div class="acts tacts"><button class="linkbtn" id="tRepK" aria-haspopup="dialog" aria-label="Отчёт по этой командировке">Отчёт</button></div>':'')+foot;
+      if(r) $('tRepK').onclick=()=>repSheet(r);footOn();tripNmWin();
       return;
     }
   }
@@ -4043,12 +4156,12 @@ function renderTrip(){
   /* the same words as the trip line on Учёт: this trip's money and spending, not the month's */
   /* none: nothing at all in this trip — no trip money, nothing spent, before a balance typed in it either */
   const {avail,spent,back,got}=tripNow(), on=tripOn(), none=!(avail>0)&&!(spent>0)&&!got&&!tripPre().length;
-  box.innerHTML=pastTop?pastTop+`<div class="acts tacts"><button class="linkbtn" id="tEdit" aria-haspopup="dialog">${st?'Сверить':'Указать остаток'}</button><button class="linkbtn" id="tAllow" aria-haspopup="dialog" aria-label="Получено командировочных">+ Получено</button><button class="linkbtn" id="tBegin" aria-label="Командировка началась">Началась</button>${rb}</div>`
+  box.innerHTML=pastTop?pastTop+`<div class="acts tacts"><button class="linkbtn" id="tEdit" aria-haspopup="dialog">${st?'Сверить':'Указать остаток'}</button><button class="linkbtn" id="tAllow" aria-haspopup="dialog" aria-label="Получено командировочных">+ Получено</button><button class="linkbtn" id="tBegin" aria-label="Командировка началась">Началась</button>${rb}</div>${foot}`
     :`${!got&&spent>0?`<span>Потрачено в командировке</span><b>${money(spent)}</b><small>командировочные не внесены</small>`
     :bal<0?`<span>Перерасход командировочных</span><b class="neg">${money(-bal)}</b>`:`<span>Осталось командировочных</span><b>${any?money(bal):'—'}</b>`}
     ${on?`<small>идёт с ${dayText(anchorDay({at:on}))}</small>`:''}${avail>0&&(spent>0||back)?`<div class="trows${back?' three':''}"><div class="tr2"><span>Выдано</span><b>${money(avail)}</b></div><div class="tr2"><span>Потрачено</span><b>${money(spent)}</b></div>${back?`<div class="tr2"><span>Возвращено</span><b>${money(back)}</b></div>`:''}</div>`:''}
-    <div class="acts tacts"><button class="linkbtn" id="tEdit" aria-haspopup="dialog">${st?'Сверить':'Указать остаток'}</button><button class="linkbtn" id="tAllow" aria-haspopup="dialog" aria-label="Получено командировочных">+ Получено</button>${on?'<button class="linkbtn" id="tEnd" aria-label="Командировка закончилась">Закончилась</button>':'<button class="linkbtn" id="tBegin" aria-label="Командировка началась">Началась</button>'}${rb}</div>`;
-  rOn();
+    <div class="acts tacts"><button class="linkbtn" id="tEdit" aria-haspopup="dialog">${st?'Сверить':'Указать остаток'}</button><button class="linkbtn" id="tAllow" aria-haspopup="dialog" aria-label="Получено командировочных">+ Получено</button>${on?'<button class="linkbtn" id="tEnd" aria-label="Командировка закончилась">Закончилась</button>':'<button class="linkbtn" id="tBegin" aria-label="Командировка началась">Началась</button>'}${rb}</div>${foot}`;
+  rOn();footOn();tripNmWin();
   /* a field gets the cursor only when he opens its form with a tap (never on a redraw), and the page doesn't move for it */
   $('tEdit').onclick=()=>{fresh();state.editing='trip';render();focusEmpty($('tInput'))};
   /* trip over: what is left becomes his income (the broker % as with any income); an overspend paid from his own money
@@ -4068,8 +4181,8 @@ function renderTrip(){
     if(Date.now()-b.dataset.armed<600) return;
     /* only its start was marked — no trip money, nothing spent: the mark goes, with no record and no report («Отменить» puts it back);
        «Командировка началась» comes up in its place (fresh: a quick extra tap doesn't mark it again) */
-    if(none){b.disabled=true;fresh();try{await store.batch(o=>o.patchSettings({tripBegun:null}));$('tBegin')?.focus({preventScroll:true});
-        toast('Командировка закрыта: командировочных и трат не было',()=>store.batch(o=>o.patchSettings({tripBegun:on}))
+    if(none){b.disabled=true;fresh();try{await store.batch(o=>o.patchSettings({tripBegun:null,tripName:null}));$('tBegin')?.focus({preventScroll:true});
+        toast('Командировка закрыта: командировочных и трат не было',()=>store.batch(o=>o.patchSettings({tripBegun:on,tripName:t.name||null}))
           .then(()=>{const a=document.activeElement, t=$('tEnd');if((!a||a===document.body||$('tripStat').contains(a))&&t?.getClientRects().length)t.focus({preventScroll:true})}))}catch(x){b.disabled=false;toast(saveErr(x))}return}
     tripClose(b);
   };
@@ -4079,14 +4192,14 @@ function renderTrip(){
      «Командировка закончилась» stands in its place now: the focus goes there, and a quick second tap is let go of (fresh) — it would only arm it */
   if($('tBegin')) $('tBegin').onclick=async()=>{fresh();
     /* a phone clock behind the last end still marks it: a mark counts only later than that end (tripOn) */
-    try{await store.batch(o=>o.patchSettings({tripBegun:Math.max(Date.now(),(+o.settings().tripEnd||0)+1)}));$('tEnd')?.focus({preventScroll:true});
-      toast('Командировка началась · новые расходы — сразу в командировку',()=>store.batch(o=>o.patchSettings({tripBegun:null}))
+    /* a new trip has no name yet; one with its money or records already here (opened again, say) keeps its own */
+    const n0=state.settings.tripName||null, keep=t.cur&&(t.recs.length||Math.abs(bal)>=0.005);
+    try{await store.batch(o=>o.patchSettings({tripBegun:Math.max(Date.now(),(+o.settings().tripEnd||0)+1),...(keep?{}:{tripName:null})}));$('tEnd')?.focus({preventScroll:true});
+      toast('Командировка началась · новые расходы — сразу в командировку',()=>store.batch(o=>o.patchSettings({tripBegun:null,tripName:n0}))
         .then(()=>{const a=document.activeElement, t=$('tBegin');if((!a||a===document.body||$('tripStat').contains(a))&&t?.getClientRects().length)t.focus({preventScroll:true})}))}
     catch(x){toast(saveErr(x))}};
   /* «Указать остаток» / «+ Пришли командировочные»: a window over the page, high enough that the keyboard doesn't cover it */
-  const win=(id,title,field,btn,note)=>`<div class="wmodal" role="dialog" aria-modal="true" aria-labelledby="${id}T"><div class="sheet-bg" data-tclose></div>
-    <form class="wallet-edit" id="${id}Form" novalidate><div class="dp-head"><div class="dp-t"><b id="${id}T" tabindex="-1">${title}</b></div><button type="button" class="dp-x" data-tclose aria-label="Закрыть">✕</button></div>${field}<p class="err" role="alert" id="${id}Err" hidden></p>${note?`<p>${note}</p>`:''}
-    ${btn?`<div class="row"><button class="primary" type="submit">${btn}</button><button class="linkbtn" type="button" data-tclose>Отмена</button></div>`:''}</form></div>`;
+  const win=tripWin;
   if(state.editing==='trip'){
     /* an overspend (his own money, counted in the limit) doesn't vanish with a typed balance: said here, and kept as «Добавлено на командировку» */
     const ov=got&&bal<0?r2(-bal):0;
@@ -4120,7 +4233,7 @@ function renderTrip(){
       state.editing=null;render();toastOff();
       state.pend={type:'in',scope:'trip',cat:'t_allow',amount:r2(v),word:'',date:today(),past,fromTrip:true};stepAcc()};
   }
-  host.querySelectorAll('[data-tclose]').forEach(x=>x.onclick=()=>modalOut(x.closest('.wmodal'),()=>{fresh();state.editing=null;render()}));
+  if(state.editing!=='tname') host.querySelectorAll('[data-tclose]').forEach(x=>x.onclick=()=>modalOut(x.closest('.wmodal'),()=>{fresh();state.editing=null;render()}));
 }
 
 /* How much the user still owes himself on the broker account: an old debt plus pct of every personal income since it was set, minus what was sent, plus what was taken out */
@@ -5874,7 +5987,7 @@ const delItem=async(id,keep)=>{const it=state.items.find(i=>i.id===id), d=it&&re
   /* a deleted return: the «закят с долга» it brought goes too — the debt is open again, its zakat comes with the next return */
   const zx=d&&dp&&typeof dp==='object'?zxFix(it,0):null, zk0=zLedger(zset()).owed;
   /* a record of an ended trip: the trip result follows; the latest «Командировка закончилась» record: that trip goes on again */
-  const tc=it&&tripClosed(it), tc0=tc&&{...tc}, tp=it&&tripEndPrev(it), s0={tripStart:state.settings.tripStart||null,tripEnd:+state.settings.tripEnd||0,tripBegun:tripOn()||null}, rp0=state.settings.tripReports;
+  const tc=it&&tripClosed(it), tc0=tc&&{...tc}, tp=it&&tripEndPrev(it), s0={tripStart:state.settings.tripStart||null,tripEnd:+state.settings.tripEnd||0,tripBegun:tripOn()||null,tripName:state.settings.tripName||null}, rp0=state.settings.tripReports;
   /* paid for the partner too: his loan and all its records (the loan, returns, садака) go with it, as delDebt takes them; keep — «Только трату» */
   const pd=!keep&&it?ptDebt(it):null, pr=pd?debtRecs(pd):[], pz=pd?debtZx(pd):[], js=x=>JSON.stringify(x);
   /* the record, its debt and its trip — one write; the trip going on again has no report any more */
@@ -6251,7 +6364,7 @@ document.querySelectorAll('[data-yx]').forEach(b=>b.onclick=closeYear);
 const infoRow=(n,v,c='',sub='')=>`<div${c==='tot'?' class="tot"':''}><span>${n}${sub?`<small>${sub}</small>`:''}</span><b${c&&c!=='tot'?` class="${c}"`:''}>${v}</b></div>`;
 function openInfo(o){state.info=o;$('infoSheet').hidden=false;renderInfo();$('infoSheet').querySelector('.zsheet-panel').scrollTop=0;dlgSync()}
 function closeInfo(){const m=$('infoSheet');modalOut(m,()=>{m.hidden=true;state.info=null;dlgSync()})}
-function infoBack(){const b=state.info?.back;if(b)openInfo(b);else closeInfo()}
+function infoBack(){const i=state.info, b=i?.back;if(i?.cat){i.cat=null;renderInfo();return}if(b)openInfo(b);else closeInfo()}
 function renderInfo(){
   const f=freeNow(), b=$('freeOpen');b.hidden=!f;
   if(f)b.textContent=(f.free<0?`Не хватает ${money(-f.free)}`:`Свободно ${money(f.free)}`)+' ›';
@@ -6431,9 +6544,8 @@ function infoRange(i,box){
   const from0=state.items.reduce((a,x)=>typeof x.date==='string'&&x.date<a?x.date:a,'9'), cmp=from0<=R.pf;
   const diff=(x,y)=>{const d=r2(x-y);return y<0.005?(x<0.005?'':'раньше не было'):d===0?'столько же, сколько раньше':`${d>0?'больше':'меньше'} на ${money(Math.abs(d))}${pctIs(d/y*100)?` (${pct1(d/y*100)})`:''}`};
   if(i.cat&&S.by[i.cat]!==undefined){const l=S.outs.filter(x=>catOf(x.cat).id===i.cat).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.created||0)-(a.created||0));
-    $('infoT').textContent=CAT[i.cat].name;$('infoBack').hidden=false;$('infoBack').onclick=()=>{i.cat=null;$('infoBack').onclick=infoBack;renderInfo()};
+    $('infoT').textContent=CAT[i.cat].name;$('infoBack').hidden=false;
     box.innerHTML=`<p>${span(R.from,R.to)} · ${l.length} ${plural(l.length,'запись','записи','записей')} · ${money(S.by[i.cat])}</p><div class="ycard">${l.slice(0,200).map(x=>infoRow(esc(x.label||x.note||CAT[i.cat].name),money(x.amount),'',dayText(x.date)+(wName(x.acc)?' · '+esc(wName(x.acc)):''))).join('')}</div>${l.length>200?'<p>Показаны последние 200.</p>':''}`;return}
-  $('infoBack').onclick=infoBack;
   const say=rangeSay(i,R,S,cmp?P:null), us=i.p==='month'?usualMonths():[];
   box.innerHTML=`<div class="iper" role="group" aria-label="Срок">${RP.map(([k,t])=>`<button type="button" class="chip" data-rp="${k}" aria-pressed="${k===i.p}">${t}</button>`).join('')}</div>
     ${i.p==='own'?`<div class="iown"><label>С какого дня<input type="date" id="irF" value="${i.from}" max="${iso(now)}"></label><label>По какой<input type="date" id="irT" value="${i.to}" max="${iso(now)}"></label></div>${i.from>i.to?'<p class="err" role="alert">Первый день — позже последнего.</p>':''}`:''}
@@ -7471,7 +7583,7 @@ function closeOweAddModal(){const m=$('oweAddModal');if(m.hidden)return;modalOut
 document.addEventListener('keydown',e=>{
   const top=dlgOpen().pop();if(!top)return;
   if(e.key==='Escape'){e.preventDefault();
-    if(top.k==='pw')pwClose(null);else if(top.k==='flt')fltClose();else if(top.k==='bk')closeBk();else if(top.k==='debtAdd')closeDebtAddModal();else if(top.k==='oweAdd')closeOweAddModal();else if(top.k==='xfer')modalOut(top.el,()=>{state.xferOpen=false;render()});else if(top.k==='sheet')closeSheet();else if(top.k==='year')closeYear();else if(top.k==='info')infoBack();else if(top.k==='zakat'){if(state.zView)zGo(null);else closeZakat()}else if(top.k==='itemEdit')closeItemEditor();else if(top.k==='accEd'){state.accEd=null;accDraw()}else if(top.k==='accSet'){accOut(()=>{state.accSet=null;state.accEd=null;accDraw()})}else modalOut(top.el,()=>{state.editing=null;state.recon=null;if(top.k.startsWith('debt:')){state.openDebt=null;state.openDebtItem=null}if(top.k.startsWith('owe:'))state.openOwe=null;render()});
+    if(top.k==='pw')pwClose(null);else if(top.k==='flt')fltClose();else if(top.k==='bk')closeBk();else if(top.k==='debtAdd')closeDebtAddModal();else if(top.k==='oweAdd')closeOweAddModal();else if(top.k==='xfer')modalOut(top.el,()=>{state.xferOpen=false;render()});else if(top.k==='sheet')closeSheet();else if(top.k==='year')closeYear();else if(top.k==='info')infoBack();else if(top.k==='zakat'){if(state.zView)zGo(null);else closeZakat()}else if(top.k==='itemEdit')closeItemEditor();else if(top.k==='trip:tname')modalOut(top.el,()=>tripNmOut(state.tnm));else if(top.k==='accEd'){state.accEd=null;accDraw()}else if(top.k==='accSet'){accOut(()=>{state.accSet=null;state.accEd=null;accDraw()})}else modalOut(top.el,()=>{state.editing=null;state.recon=null;if(top.k.startsWith('debt:')){state.openDebt=null;state.openDebtItem=null}if(top.k.startsWith('owe:'))state.openOwe=null;render()});
     return}
   if(e.key!=='Tab')return;
   /* the trip report comes up with the message of «Командировка закончилась»: its «Отменить» is in the round too (the message lies outside
@@ -8065,7 +8177,7 @@ function normBackup(d){
     if(i.type==='debt'&&!['in','out','back','pay'].includes(i.dir))no(w,'непонятно, кто кому дал в долг',i.dir);
     if(i.type==='transfer'&&(!i.from?.trim()||!i.to?.trim()))no(w,`(перевод, ${i.date}) не указан счёт`);
     if(i.type==='transfer'&&i.from===i.to)no(w,`(перевод, ${i.date}) один и тот же счёт с обеих сторон`);
-    if(i.ev!=null&&!(typeof i.ev==='string'&&EV_ID.test(i.ev)))delete i.ev;delete i.id;return i});
+    if(i.ev!=null&&!(typeof i.ev==='string'&&EV_ID.test(i.ev)))delete i.ev;if('tripName' in i&&!(i.tripName=tripNm(i.tripName)))delete i.tripName;delete i.id;return i});
   const debts=(d.debts==null?[]:list(d.debts,'списка долгов')).map((x,n)=>{const w=`долга № ${n+1}`, o={...obj(x,w)};
     if(typeof o.name!=='string'||!o.name.trim()) no(w,'нет имени');o.name=cut(o.name);
     o.amount=amt(o.amount,w);set(o,'returned',v=>amt(v,w));set(o,'forgiven',v=>amt(v,w));
@@ -8136,7 +8248,8 @@ function normBackup(d){
   const zk=st.zakat;if(zk) st.zakat={...zk,years:(zk.years||[]).map(y=>({...y,ids:(y.ids||[]).map(i=>dmap[i]||i)})),extra:(zk.extra||[]).map(x=>({...x,...(x.debt?{debt:dmap[x.debt]||x.debt}:{}),...(x.rec?{rec:imap[x.rec]}:{})}))};
   /* the trip reports: one that doesn't read is left out (it is only a summary — the records stay); each reads the partner's returns
      from his debts, so it follows their new ids */
-  set(st,'tripReports',v=>(Array.isArray(v)?v:[]).map(repClean).filter(Boolean).slice(-10).map(r=>r.partner?{...r,partner:{...r.partner,ids:r.partner.ids.map(i=>dmap[i]||i),names:r.partner.names.map(cut)}}:r));
+  set(st,'tripName',v=>tripNm(v)||null);
+  set(st,'tripReports',v=>(Array.isArray(v)?v:[]).map(repClean).filter(Boolean).slice(-REP_MAX).map(r=>r.partner?{...r,partner:{...r.partner,ids:r.partner.ids.map(i=>dmap[i]||i),names:r.partner.names.map(cut)}}:r));
   /* a copy from an older version: its zakat broker value joins the account, as on start */
   Object.assign(st,brokerOne(st)||{});Object.assign(st,dayPut(st)||{});
   const ex=typeof d.exported==='string'?new Date(d.exported):null;
