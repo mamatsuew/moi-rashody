@@ -4,7 +4,7 @@
 // выключатели разделов и сумма командировочных — 18, первый запуск (шаги нового человека) — 3, лимит по месяцам — 8, копия перед обновлением — 3,
 // файл со старого адреса — 2,
 // срок закята заранее и «Не знаю дату» — 12, срок возврата долга — 9, итоги за год и таблицы за месяц, год и всё время — 8, свой лимит у категории — 14, с каких доходов откладывать — 12, код на вход и пароль на копию — 8,
-// один счёт уже выбран и своя плитка из «Другого» — 13, каждый на своём наборе записей;
+// поиск и фильтры в «Записях» — 16, один счёт уже выбран и своя плитка из «Другого» — 13, каждый на своём наборе записей;
 // в конце свои клавиатуры — нажатия в режиме телефона (12 проверок) — и двойное нажатие на новой записи (6 проверок).
 // Chrome без окна, временный пустой профиль, свой сервер на случайном порту, свои небольшие наборы записей,
 // часы остановлены на 20.11.2026 12:00 по Москве. Реальные данные не затрагиваются.
@@ -744,6 +744,50 @@ const CROOKED = [
 ];
 const CRGOT = `const num=s=>+String(s).replace(/[^\\d,−-]/g,'').replace('−','-').replace(',','.');return {...(window.__r||{}),items:state.items.length,sber:walletValue('sber'),spent:num($('allOut')._full??$('allOut').textContent),total:num($('moneyTotal').textContent)}`;
 
+// Поиск и фильтры в «Записях»: условия — «и», итог — по всем найденным, а не по показанным 100. [что проверяем, набор, что ждём, что нажать]
+const FNOTE = { note: 'Магнит' };
+const FSEED = { items: [out('2026-09-05', 'grocery', 1200.5, 'sber', FNOTE), out('2026-10-10', 'taxi', 500, 'tbank', { note: 'магнит обратно' }), tr('2026-11-02', 3000, 'sber', 'tbank'),
+    inc('2026-11-03', 'side', 700, 'sber', FNOTE), out('2026-11-05', 't_grocery', 2000, 'tbank', { ...trip, ...FNOTE }), inc('2026-11-01', 't_allow', 28500, 'tbank', trip), tr('2026-11-10', 1000, 'vtb', 'broker'),
+    out('2026-11-11', 'snack', 499.99, 'pocket'), out('2026-11-12', 'snack', 700.01, 'pocket'),
+    rec('2026-11-06', { type: 'debt', dir: 'out', amount: 5000, acc: 'pocket', label: 'Дал в долг: Тест', debt: 'd1' }), rec('2026-11-18', { type: 'debt', dir: 'back', amount: 1500.25, acc: 'pocket', label: 'Возврат долга: Тест', debt: 'd1' })],
+  debts: [{ id: 'd1', name: 'Тест', amount: 5000, returned: 1500.25, date: '2026-11-06', note: '', created: at('2026-11-06') }],
+  settings: { budget: 30000, limitSet: true, lastBackup: NOW, wallets: { sber: { amount: 50000, at: OCT1 } } } };
+FSEED.items[2].note = 'магнит';
+const FMANY = { ...FSEED, items: [...Array(160)].map((_, k) => ({ ...out('2026-11-05', 'taxi', 10.1, 'sber', { note: 'много' }), created: at('2026-11-05') + k * 1000 })) };
+const FPAIR = TS([{ ...tp('2026-11-03', 't_flat', 7500), created: at('2026-11-03', 10) }, rec('2026-11-03', { type: 'debt', dir: 'out', amount: 7500, acc: 'tbank', label: 'Дал в долг: Ислам', debt: 'p1', created: at('2026-11-03', 10) })],
+  [{ id: 'p1', name: 'Ислам', amount: 7500, returned: 0, date: '2026-11-03', note: 'командировка: Квартира', trip: 1, created: at('2026-11-03', 10) }]);
+const FOPEN = `setTab('history');await w(500);$('findOpen').click();await w(500);`, FTEXT = t => `$('findQ').value='${t}';$('findQ').dispatchEvent(new Event('input',{bubbles:true}));`;
+// окно «Фильтры»: поля, затем «Показать»
+const FPUT = o => `$('fltBtn').click();await w(500);{const E=$('fltForm').elements;for(const [k,v] of Object.entries(${JSON.stringify(o)})){E[k].value=v;E[k].dispatchEvent(new Event('input',{bubbles:true}));E[k].dispatchEvent(new Event('change',{bubbles:true}))}}$('fltForm').querySelector('.submit').click();await w(700);`;
+const FSUM = k => `r.${k}=nb(document.querySelector('#findList .find-count')?.textContent||$('findList').textContent);`, FERR = k => `r.${k}=[...$('fltForm').querySelectorAll('.err:not([hidden])')].map(x=>nb(x.textContent)).join('|');`;
+const FIND = [
+  ['слово без фильтров: расходы, доходы, командировка и переводы отдельно', FSEED, { a: 'Найдено 5 · расходы 1 700,50 ₽ · доходы 700 ₽ · командировка 2 000 ₽ · переводы 3 000 ₽', chips: '' }, FOPEN + FTEXT('магнит') + FSUM('a')],
+  ['слово и тип «Расходы»: 1 200,50 + 500, командировка отдельно', FSEED, { a: 'Найдено 3 · расходы 1 700,50 ₽ · командировка 2 000 ₽', chips: 'Расходы✕', n: '1' }, FOPEN + FTEXT('магнит') + FPUT({ t: 'out' }) + FSUM('a')],
+  ['счёт у перевода — любая из двух сторон', FSEED, { a: 'Найдено 1 · переводы 3 000 ₽', b: 'Найдено 1 · переводы 3 000 ₽', c: 'Найдено 1 · переводы 1 000 ₽', n: '2' },
+    FOPEN + FPUT({ t: 'tr', af: 'sber' }) + FSUM('a') + FPUT({ af: 'tbank' }) + FSUM('b') + FPUT({ af: 'broker' }) + FSUM('c')],
+  ['сумма от 500 до 700: границы входят, 499,99 и 700,01 — нет', FSEED, { a: 'Найдено 2 · расходы 500 ₽ · доходы 700 ₽', chips: '500 – 700 ₽✕' }, FOPEN + FPUT({ min: '500', max: '700' }) + FSUM('a')],
+  ['период со 2 по 5 ноября: оба дня входят', FSEED, { a: 'Найдено 3 · доходы 700 ₽ · командировка 2 000 ₽ · переводы 3 000 ₽', chips: '2 ноября – 5 ноября✕' }, FOPEN + FPUT({ from: '2026-11-02', to: '2026-11-05' }) + FSUM('a')],
+  ['«Командировка»: потрачено и выдано порознь; «Личные» с типом «Расходы»: 1 200,50 + 500 + 499,99 + 700,01', FSEED, { a: 'Найдено 2 · командировка 2 000 ₽ · выдано на командировку 28 500 ₽', b: 'Найдено 4 · расходы 2 900,50 ₽' },
+    FOPEN + FPUT({ sf: 'trip' }) + FSUM('a') + FPUT({ sf: 'own', t: 'out' }) + FSUM('b')],
+  ['трата с минусом (возврат покупки; пока только в памяти — хранилище её не держит) уменьшает расходы: 1 200,50 − 200,25', FSEED, { a: 'Найдено 2 · расходы 1 000,25 ₽', chips: 'Продукты✕' }, `state.items=[...state.items,{...state.items[0],id:'neg',amount:-200.25,date:'2026-11-13'}];` + FOPEN + FPUT({ cat: 'grocery' }) + FSUM('a')],
+  ['категория «Брокер» находит перевод на брокерский счёт', FSEED, { a: 'Найдено 1 · переводы 1 000 ₽' }, FOPEN + FPUT({ cat: 'broker' }) + FSUM('a')],
+  ['долги не в расходах: дано и получено порознь', FSEED, { a: 'Найдено 2 · долги −5 000 ₽ и +1 500,25 ₽', off: true }, FOPEN + FPUT({ t: 'debt' }) + FSUM('a') + `$('fltBtn').click();await w(500);r.off=$('fltForm').elements.cat.disabled;`],
+  ['за двоих 15 000: сумма находит общую строку, «Долги» — только долю напарника', FPAIR, { a: 'Найдено 1 · командировка 7 500 ₽ · долги −7 500 ₽', b: 'Ничего не найдено. Попробуйте убрать часть фильтров.', c: 'Найдено 1 · долги −7 500 ₽' },
+    FOPEN + FPUT({ min: '15000', max: '15000' }) + FSUM('a') + FPUT({ t: 'debt' }) + FSUM('b') + FPUT({ min: '', max: '' }) + FSUM('c')],
+  ['найдено 160 по 10,10: итог 1 616 ₽ по всем, показано 100, потом все', FMANY, { a: 'Найдено 160 · расходы 1 616 ₽', shown: 100, b: 'Найдено 160 · расходы 1 616 ₽', all: 160 },
+    FOPEN + FPUT({ t: 'out' }) + FSUM('a') + `r.shown=$('findList').querySelectorAll('.item').length;$('findMore').click();await w(300);r.all=$('findList').querySelectorAll('.item').length;` + FSUM('b')],
+  ['✕ на чипе снимает только его; «Сбросить» снимает всё', FSEED, { a: 'Сбербанк✕', b: 'Найдено 3 · расходы 1 200,50 ₽ · доходы 700 ₽ · переводы 3 000 ₽', c: 'Ищет по всем месяцам: название, категория, комментарий, сумма.', chips: '', n: '', win: false },
+    FOPEN + FPUT({ t: 'out', af: 'sber' }) + `$('findFlt').querySelector('button').click();await w(500);r.a=$('findFlt').textContent;` + FSUM('b') + `$('fltBtn').click();await w(500);$('fltReset').click();await w(700);` + FSUM('c')],
+  ['неверный диапазон и не число: ошибка под полем, прежние фильтры на месте', FSEED, { a: '«От» больше, чем «до».', b: 'Введите сумму числом, не больше двух знаков после запятой: 15 000,50.', c: '«С» позже, чем «по».', chips: 'Доходы✕', win: true },
+    FOPEN + FPUT({ t: 'in' }) + FPUT({ min: '700', max: '500' }) + FERR('a') + `$('fltModal').querySelector('.dp-x').click();await w(700);` + FPUT({ min: '12abc' }) + FERR('b') + `$('fltModal').querySelector('.dp-x').click();await w(700);` + FPUT({ from: '2026-11-05', to: '2026-11-02' }) + FERR('c')],
+  ['открыл запись из найденного, поправил 10,10 на 20,10: фильтр и место те же, итог +10', FMANY, { a: 'Найдено 160 · расходы 1 626 ₽', chips: 'Расходы✕', same: true },
+    FOPEN + FPUT({ t: 'out' }) + `const sc=$('scroller');sc.scrollTop=2000;await w(200);const b=$('findList').querySelectorAll('[data-act]')[45];b.click();await w(500);const y=sc.scrollTop;$('findList').querySelector('[data-open]').click();await w(700);const f=document.querySelector('form[data-edit]');f.elements.amount.value='20,10';f.requestSubmit();await w(1200);r.same=y>1000&&Math.abs(sc.scrollTop-y)<=60;` + FSUM('a')],
+  ['«Отмена»: прежний месяц и место, при новом поиске фильтров нет', FMANY, { back: true, a: 'Ищет по всем месяцам: название, категория, комментарий, сумма.', chips: '', n: '' },
+    `setTab('history');await w(500);$('scroller').scrollTop=900;await w(200);$('findOpen').click();await w(500);` + FPUT({ t: 'in' }) + `$('findClose').click();await w(500);r.back=Math.abs($('scroller').scrollTop-900)<2&&!!$('list').querySelector('.item');$('findOpen').click();await w(400);` + FSUM('a')],
+  ['командировки выключены: «Чьи» нет', { ...FSEED, settings: { ...FSEED.settings, showTrips: false } }, { sf: false, t: true }, FOPEN + `$('fltBtn').click();await w(500);r.sf=!!$('fltForm').elements.sf;r.t=!!$('fltForm').elements.t;`]
+];
+const FINDGOT = `const n=$('fltBtn').querySelector('.flt-n');return {...(window.__r||{}),chips:$('findFlt').hidden?'':String($('findFlt').textContent).replace(/[\\u00a0\\u202f]/g,' '),n:n.hidden?'':n.textContent,win:!$('fltModal').hidden}`;
+
 const BLOCKS = [
   ['Закят и долги', ZAKAT, ZGOT, name => `state.tab='debts';state.editing='de-d1';render();const f=document.querySelector('form[data-deform]');f.elements.who.value=${JSON.stringify(name)};f.requestSubmit();return 1`],
   ['Кривой файл и копейки при сверке', CROOKED, CRGOT, LIMACT],
@@ -766,7 +810,8 @@ const BLOCKS = [
   ['Свой лимит у категории', CATMAX, CMGOT, LIMACT],
   ['С каких доходов откладывать', FROMS, FROMGOT, LIMACT],
   ['Код на вход и пароль на копию', GUARD, UPDGOT, LIMACT],
-  ['Один счёт и своя плитка', QUICK, QGOT, LIMACT]
+  ['Один счёт и своя плитка', QUICK, QGOT, LIMACT],
+  ['Поиск и фильтры', FIND, FINDGOT, LIMACT]
 ];
 const BASE = 'Суммы', KEYB = 'Клавиатуры', TWICE = 'Двойное нажатие на шагах новой записи';
 const want = g => !ONLY || g.toLowerCase().includes(ONLY);
