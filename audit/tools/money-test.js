@@ -642,7 +642,13 @@ const QTHIRD = QADD('500 стрижка') + QNAME('other', 'Стрижка') + Q
 const QUICK = [
   // 3 000 − 400 − 450 − 300 = 1 850
   ['один счёт уже выбран: «Записать» готова сразу, до нажатия ничего не записано', Q1(), { picked: 'pocket', go: 'Записать −300 ₽ · Наличка', before: 2, n: 3, pocket: 1850 }, QADD('300 такси') + QSEE + `r.before=state.items.length;` + QGO],
-  ['несколько счетов: ничего не выбрано, «Записать» ждёт, как раньше', Q1(undefined, { accounts: {} }), { picked: '', go: 'ждёт', n: 2 }, QADD('300 такси') + QSEE],
+  ['несколько счетов, записей ещё нет: ничего не выбрано, «Записать» ждёт', Q1([], { accounts: {} }), { picked: '', go: 'ждёт', n: 0 }, QADD('300 такси') + QSEE],
+  ['несколько счетов: подставлен счёт прошлой такой же траты, а не самой последней записи; нажатием меняется', Q1([out('2026-11-02', 'taxi', 200, 'sber'), out('2026-11-03', 'food', 100, 'tbank')], { accounts: {} }),
+    { picked: 'sber', go: 'Записать −300 ₽ · Сбербанк', other: 'Записать −300 ₽ · Наличка', n: 3, last: 'pocket' },
+    QADD('300 такси') + QSEE + `document.querySelector('#sheetBody [data-acc="pocket"]').click();r.other=nb($('accGo').textContent);` + QGO + `r.last=[...state.items].sort((a,b)=>b.created-a.created)[0].acc;`],
+  ['такой траты ещё не было: счёт последней личной траты; командировочная трата и доход не в счёт', Q1([out('2026-11-02', 'food', 200, 'tbank'), out('2026-11-03', 't_food', 100, 'sber', { scope: 'trip' }), inc('2026-11-04', 'salary', 900, 'vtb')], { accounts: {} }),
+    { picked: 'tbank', n: 3 }, QADD('300 такси') + QSEE + `delete r.go;`],
+  ['счёт прошлой траты скрыт: ничего не выбрано', Q1([out('2026-11-02', 'taxi', 200, 'sber')], { accounts: { hidden: ['sber'] } }), { picked: '', go: 'ждёт', n: 1 }, QADD('300 такси') + QSEE],
   // 2 150 − 5 000 = −2 850
   ['один счёт, денег меньше: первое нажатие предупреждает, записи нет; второе записывает', Q1(), { warned: true, mid: 2, n: 3, pocket: -2850 },
     QADD('5000 такси') + QGO + `r.warned=!$('sheetBody').querySelector('.accwarn').hidden&&nb($('accGo').textContent).startsWith('Всё равно');r.mid=state.items.length;` + QGO],
