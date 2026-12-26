@@ -714,8 +714,39 @@ const GUARD = [
     CODEON + `await Guard.setPass('Проба 2026 мир');$('wipeBtn').click();r.said=/код на вход, пароль на копию/.test($('wipeBtn').textContent);await w(650);$('wipeBtn').click();await w(500);r.off=!Guard.on&&!Guard.pass&&!Object.keys(localStorage).some(k=>/-(lock|pass)$/.test(k));`]
 ];
 
+// Кривой файл и мелкая разница при сверке (аудит 27.12.2026). [что проверяем, набор, что ждём, что нажать]
+const FILE1 = o => `JSON.stringify({app:'moi-rashody',version:1,settings:state.settings,debts:${o.debts ? JSON.stringify(o.debts) : 'state.debts'},items:[...state.items,...${JSON.stringify(o.items || [])}]})`;
+const LOAD = o => PICK(FILE1(o)) + `r.ask=nb($('restoreBtn').textContent);r.msg=$('toast').hidden?'':nb($('toast').textContent);`, YES = `await w(650);$('restoreBtn').click();await w(500);`;
+const NO = why => ({ msg: `Копия не загружена: у записи № 2 ${why}. Текущие данные не изменились.`, items: 1, sber: 49300, total: 159300 });
+const ONE = AS([{ ...rec('2026-11-05', { type: 'out', cat: 'taxi', amount: 700, acc: 'sber' }), id: 'x1' }]), bad1 = o => LOAD({ items: [{ id: 'x2', date: '2026-11-06', created: at('2026-11-06'), amount: 5000, ...o }] });
+const SBER = v => `document.querySelector('.wrow[data-w="sber"]').click();await w(700);$('wInput').value='${v}';$('wForm').requestSubmit();await w(500);`;
+const CROOKED = [
+  ['та же запись дважды (один номер, 700 ₽): до подтверждения сказано, загружена одна', ONE, { ask: 'Копия: 1 запись, 0 долгов. Повторы той же записи (1) пропущены. Текущие данные заменятся — нажмите ещё раз', items: 1, sber: 49300, spent: 700 },
+    PICK(`(()=>{const f=JSON.parse(${FILE1({})});f.items.push({...f.items[0]});return JSON.stringify(f)})()`) + `r.ask=nb($('restoreBtn').textContent);` + YES],
+  ['две одинаковые покупки с разными номерами — обе остаются: 1 400 ₽', ONE, { items: 2, sber: 48600, spent: 1400 }, LOAD({ items: [{ ...ONE.items[0], id: 'x2' }] }) + YES],
+  ['одна и та же копия загружена дважды — ничего не удвоилось', ONE, { items: 1, sber: 49300, spent: 700 }, LOAD({}) + YES + `await w(700);` + LOAD({}) + YES],
+  ['перевод без отправителя — отказ, данные те же', ONE, NO('(перевод, 2026-11-06) не указан счёт'), bad1({ type: 'transfer', to: 'sber' })],
+  ['перевод без получателя — отказ', ONE, NO('(перевод, 2026-11-06) не указан счёт'), bad1({ type: 'transfer', from: 'sber', to: ' ' })],
+  ['перевод на тот же счёт — отказ', ONE, NO('(перевод, 2026-11-06) один и тот же счёт с обеих сторон'), bad1({ type: 'transfer', from: 'sber', to: 'sber' })],
+  ['перевод с минусом — отказ', ONE, NO('неверная сумма «-5000»'), bad1({ type: 'transfer', from: 'sber', to: 'tbank', amount: -5000 })],
+  ['неизвестный вид операции — отказ, а не трата', ONE, NO('неизвестный вид операции «loan»'), bad1({ type: 'loan', acc: 'sber' })],
+  ['долг без стороны — отказ', ONE, NO('непонятно, кто кому дал в долг «abc»'), bad1({ type: 'debt', dir: 'abc', acc: 'sber' })],
+  ['перевод на 0 ₽ (починенная сумма) и на удалённый счёт загружаются: своя же копия не должна застрять', ONE, { items: 3, sber: 48300 },
+    LOAD({ items: [{ id: 'x2', type: 'transfer', from: 'sber', to: 'tbank', amount: 0, date: '2026-11-06', created: at('2026-11-06') }, { id: 'x3', type: 'transfer', from: 'sber', to: 'adeleted', amount: 1000, date: '2026-11-06', created: at('2026-11-06') }] }) + YES],
+  ['два разных долга под одним номером — отказ', ONE, { msg: 'Копия не загружена: у долга № 2 тот же номер, что у другого долга. Текущие данные не изменились.', items: 1 },
+    LOAD({ debts: [{ id: 'd1', name: 'А', amount: 100, date: '2026-11-02' }, { id: 'd1', name: 'Б', amount: 200, date: '2026-11-02' }] })],
+  ['слишком большая копия не поместилась: прежние данные «на шаг назад» целы', ONE, { back: true, same: true, items: 1 },
+    LOAD({}) + YES + `await w(700);const was=localStorage.getItem('expenses-v1-prev');const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='expenses-v1'&&v.length>4000)throw new DOMException('x','QuotaExceededError');return set.call(this,k,v)};`
+    + LOAD({ items: [...Array(60)].map((_, k) => ({ ...ONE.items[0], id: 'y' + k })) }) + YES + `Storage.prototype.setItem=set;r.back=!$('prevBtn').hidden;r.same=localStorage.getItem('expenses-v1-prev')===was;`],
+  ['сверка с разницей 0,99 ₽: сказано, на сколько поправлено', ONE, { msg: 'Сбербанк: 49 299,01 ₽ — поправлено на −0,99 ₽Отменить', sber: 49299.01, items: 1 }, `setTab('money');` + SBER('49299,01') + `r.msg=nb($('toast').textContent);`],
+  ['и «Отменить» возвращает прежний остаток', ONE, { sber: 49300, items: 1 }, `setTab('money');` + SBER('49299,01') + `await w(300);$('toast').querySelector('.undo').click();await w(400);`],
+  ['«3₽00» в остатке счёта не 300 ₽: ошибка под полем', ONE, { sber: 49300, err: true }, `setTab('money');` + SBER('3₽00') + `r.err=!$('wErr').hidden;`]
+];
+const CRGOT = `const num=s=>+String(s).replace(/[^\\d,−-]/g,'').replace('−','-').replace(',','.');return {...(window.__r||{}),items:state.items.length,sber:walletValue('sber'),spent:num($('allOut')._full??$('allOut').textContent),total:num($('moneyTotal').textContent)}`;
+
 const BLOCKS = [
   ['Закят и долги', ZAKAT, ZGOT, name => `state.tab='debts';state.editing='de-d1';render();const f=document.querySelector('form[data-deform]');f.elements.who.value=${JSON.stringify(name)};f.requestSubmit();return 1`],
+  ['Кривой файл и копейки при сверке', CROOKED, CRGOT, LIMACT],
   ['Счета и переводы', ACCOUNTS, AGOT, () => `state.recon={id:'sber',from:walletValue('sber'),to:48765.43};render();document.getElementById('rcAdd').click();return 1`],
   ['Отчёт командировки', TRIPS.map(c => [...c, 'end']), TGOT, () => END],
   ['Оплата и «Пересчитать» закята', ZPAY, ZPGOT, ZPACT],

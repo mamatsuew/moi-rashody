@@ -3029,9 +3029,10 @@ function localStore(){
   /* another copy wrote over a write of this one: it goes back on top at once, drawn as another copy's save. The write stays synchronous
      (no Web Locks): a save waiting for its turn would let the page move the focus off a button it disabled meanwhile */
   const heal=()=>{if(!mine.length||own()||status)return false;try{mut(()=>{},{outer:true})}catch(e){if(e?.code!=='quota_exceeded'){console.error(e);tell(true)}}return true};
-  /* the data being replaced stays one step back under its own key; no room for it — an older step-back copy goes, it would pass for this one */
-  const prev=f=>{let k=false, gone=[];try{const r=localStorage.getItem(KEY);if(r){gone=save(PV,r,1);k=true;try{localStorage.setItem(PA,String(Date.now()))}catch(e){}}}catch(e){try{dropPrev()}catch(x){}}
-    try{return f()}catch(e){if(k)try{dropPrev();putBack(gone)}catch(x){}throw e}};
+  /* the data being replaced stays one step back under its own key; no room for it — an older step-back copy goes, it would pass for this one.
+     The replacing itself failed (a copy too big): the step-back copy that was there comes back — it was lost for nothing (audit 27.12.2026) */
+  const prev=f=>{let k=false, gone=[], was=[];try{was=[PV,PA].map(x=>[x,localStorage.getItem(x)]).filter(x=>x[1]!==null);const r=localStorage.getItem(KEY);if(r){gone=save(PV,r,1);k=true;try{localStorage.setItem(PA,String(Date.now()))}catch(e){}}}catch(e){try{dropPrev()}catch(x){}}
+    try{return f()}catch(e){if(k)try{dropPrev();putBack([...was,...gone.filter(g=>g[0]!==PV&&g[0]!==PA)])}catch(x){}throw e}};
   addEventListener('storage',e=>{if(e.key===KEY){fresh();if(!heal())tell(true)}});
   const nid=()=>'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
   /* the changes, made on one copy of the data. batch(): several of them in one write — a debt and its record are kept both, or neither */
@@ -3371,7 +3372,8 @@ const futWatch=(f,d,er)=>['input','change'].forEach(t=>f.addEventListener(t,()=>
 const SAME_ERR='Выберите два разных счёта.';
 const sameWatch=(a,b,er)=>[a,b].forEach(x=>x.addEventListener('change',()=>{if(a.value===b.value)return;if(er.textContent===SAME_ERR)er.hidden=true;
   if(b.getAttribute('aria-describedby')===er.id){b.removeAttribute('aria-invalid');b.removeAttribute('aria-describedby')}}));
-function parseNum(s,dec=2){const t=String(s).replace(/₽/g,'').replace(/\s+/g,' ').trim(), m=t.match(/^(\d{1,3}(?: \d{3})+|\d+)(?:[.,](\d*))?$/);
+/* ₽ only after the number: «3₽00» is a typo, not 300 (the main field refuses it too) */
+function parseNum(s,dec=2){const t=String(s).trim().replace(/₽$/,'').replace(/\s+/g,' ').trim(), m=t.match(/^(\d{1,3}(?: \d{3})+|\d+)(?:[.,](\d*))?$/);
   if(!m||(m[2]||'').length>dec) return NaN;
   const v=+(m[1].replace(/ /g,'')+'.'+(m[2]||0));return v<1e10?r2(v):NaN}
 /* a sum put into a field to edit: with a comma, as it is typed; kopecks both digits — «26500,50», not «26500,5» (check 10.12.2026) */
@@ -4427,9 +4429,9 @@ function renderWallets(){
   const rc=state.recon;
   /* broker account and piggy bank: the difference is a change in value — only the new amount, no income or spending record */
   /* another open copy of the app may have changed this account since the question came up: the difference is from what it holds now */
-  if(rc){rc.from=walletValue(rc.id);const d=r2(rc.to-rc.from), sv=SAVE_ACCS.includes(rc.id), ok=Math.abs(d)<1;
+  if(rc){rc.from=walletValue(rc.id);const d=r2(rc.to-rc.from), sv=SAVE_ACCS.includes(rc.id), ok=Math.abs(d)<1, eq=d===0;
     html=`<div class="wmodal" role="dialog" aria-modal="true" aria-labelledby="rcT"><div class="sheet-bg" data-wclose></div><div class="recon"><div class="dp-head"><div class="dp-t"><b>Проверка остатка</b></div><button type="button" class="dp-x" data-wclose aria-label="Закрыть">✕</button></div><p id="rcT" tabindex="-1"><b>${esc(WNAME[rc.id])}</b>: в приложении ${money(rc.from)}, ${sv?'сейчас':'на самом деле'} ${money(rc.to)}.</p>
-      <p>${ok?'Разницы больше нет: сумма уже сходится с записями.':`${sv?'Изменение':'Разница'} <b class="${d<0?'neg':'pos'}">${d>0?'+':''}${money(d)}</b> — ${sv?'изменилась стоимость. Это не доход и не трата: в лимит и в процент на брокер не попадёт':d<0?'похоже, какую-то трату не записали':'похоже, какой-то доход не записали'}.`}</p>
+      <p>${eq?'Разницы больше нет: сумма уже сходится с записями.':ok?`Разница меньше рубля: ${d>0?'+':''}${money(d)}. Её можно просто поправить.`:`${sv?'Изменение':'Разница'} <b class="${d<0?'neg':'pos'}">${d>0?'+':''}${money(d)}</b> — ${sv?'изменилась стоимость. Это не доход и не трата: в лимит и в процент на брокер не попадёт':d<0?'похоже, какую-то трату не записали':'похоже, какой-то доход не записали'}.`}</p>
       <div class="row">${sv||ok?`<button class="primary" id="rcFix">${ok?'Сохранить сумму':'Обновить сумму (изменилась стоимость)'}</button>`:`<button class="primary" id="rcAdd">${d<0?'Записать как неучтённую трату':'Записать как неучтённый доход'}</button><button class="ghost" id="rcFix">Просто исправить сумму</button>`}<button class="linkbtn" id="rcCancel">Отмена</button></div></div></div>`+html}
   box.innerHTML=html;
   {const m=box.querySelector('.wmodal.accmod'), k=m&&(state.accEd?'ed':'set');if(m&&accSeen)m.classList.add(k===accSeen?'same':'swap');accSeen=k||null}
@@ -4474,9 +4476,10 @@ function renderWallets(){
       const first=cur===null||!!w0?.reset;
       /* a whole ruble off or more, in kopecks: 1.15−0.15 is 0.9999999999999999 in float */
       if(!first&&Math.abs(r2(v-cur))>=1){state.recon={id:ed.id,from:cur,to:v};render();return}
-      /* kopecks off: a new typed balance, it holds every record saved up to now; the same sum: only checked (reAnchor) */
-      const same=!first&&r2(v)===cur;
-      if(await saveSettings({wallets:{...ws,[ed.id]:reAnchor(ws[ed.id],v,ed.id)}},true)) toast(`${ed.name}: ${money(v)}${same?' — сумма та же, сверено':''}`);
+      /* kopecks off: a new typed balance, it holds every record saved up to now; the same sum: only checked (reAnchor).
+         No question for them, but how much was corrected is said, and «Отменить» puts the balance back (audit 27.12.2026: they went silently) */
+      const same=!first&&r2(v)===cur, off=first||same?0:r2(v-cur);
+      if(await saveSettings({wallets:{...ws,[ed.id]:reAnchor(ws[ed.id],v,ed.id)}},true)) toast(`${ed.name}: ${money(v)}${same?' — сумма та же, сверено':off?` — поправлено на ${off>0?'+':''}${money(off)}`:''}`,off?()=>saveSettings({wallets:{...state.settings.wallets,[ed.id]:w0}},true):null);
       else{reopen('w-'+ed.id,'#wInput',raw);const er=$('wErr');if(er){er.textContent=saveErr(saveSettings.err);er.hidden=false}else toast(saveErr(saveSettings.err))}};
     $('wCancel').onclick=()=>modalOut(box.querySelector('.wmodal'),()=>{fresh();state.editing=null;render()});
     /* typing the sum again takes the old message away, as in the main form */
@@ -5100,7 +5103,7 @@ function renderZakat(){
     const ng=Object.fromEntries(M.neg(T).map(x=>[x.id,x.v])), negSub=ids=>{const l=ids.filter(id=>id in ng);
       return l.length?`${l.map(id=>`${WNAME[id]} ${money(ng[id])}`).join(', ')} в минусе — ${l.length>1?'считаются':'считается'} как 0: свои долги не вычитаются`:''};
     let sub='';
-    sub+=`<div class="zcard">${cards.length||Math.abs(cur.cash-(pg||0))>=0.01?zRow('Карты и наличные',money(r2(cur.cash-(pg||0))),negSub(cards),tl>=0.01?'zp':'')+(tl>=0.01?zRow('из них командировочные',money(tv),tl-tv>=0.01?`на «Итогах» ${money(tl)} — больше, чем на счетах: остаток командировочных не сверен`:''):''):''}${pg===null?'':zRow('Копильник',money(pg),negSub(['piggy']))}
+    sub+=`<div class="zcard">${cards.length||Math.abs(cur.cash-(pg||0))>=0.01?zRow('Карты и наличные',money(r2(cur.cash-(pg||0))),negSub(cards),tl>=0.01?'zp':'')+(tl>=0.01?zRow('из них командировочные',money(tv),r2(tl-tv)>=0.01?`на «Итогах» ${money(tl)} — больше, чем на счетах: остаток командировочных не сверен`:''):''):''}${pg===null?'':zRow('Копильник',money(pg),negSub(['piggy']))}
       ${bMiss||accHidden('broker')&&cur.broker<0.005?'':zRow('Брокерский счёт',money(cur.broker),negSub(['broker']))}
       ${cur.rel?zRow('Вам должны',money(cur.rel),'надёжные долги'):''}
       ${cur.doubt?zRow('Сомнительные долги',money(cur.doubt),'только для нисаба, закят — когда вернут'):''}
@@ -6163,10 +6166,10 @@ function renderCompare(){
   const a=monthStats(A), b=monthStats(B);
   /* a sum may go on a second line only between its digit groups (<wbr>; a narrow phone, see CSS) — never inside one */
   /* whole roubles here (owner, 04.12.2026): the table is for a glance, kopecks only widen the columns */
-  const m0=n=>{const v=Math.round(n);return (v<0?'−':'')+fmt0.format(Math.abs(v)).replace(/[\u00a0\u202f]/g,'<wbr>$&')};
+  const m0=n=>{const v=Math.round(r2(n));return (v<0?'−':'')+fmt0.format(Math.abs(v)).replace(/[\u00a0\u202f]/g,'<wbr>$&')};
   const hd=k=>mShort.format(keyDate(k))+(A.slice(0,4)!==B.slice(0,4)?' '+k.slice(0,4):'');
   /* good = green: income up, spending down; savings and trip money shown neutral */
-  const delta=(x,y,kind)=>{const d=Math.round(x)-Math.round(y);if(d===0)return '<span class="cmp-delta" style="color:var(--muted)">0</span>';
+  const delta=(x,y,kind)=>{const d=Math.round(r2(x))-Math.round(r2(y));if(d===0)return '<span class="cmp-delta" style="color:var(--muted)">0</span>';
     const good=kind==='out'?d<0:kind==='in'?d>0:null;return `<span class="cmp-delta" style="color:${good===null?'var(--muted)':good?'var(--good-ink)':'var(--bad)'}">${d>0?'+':'−'}${m0(Math.abs(d))}</span>`};
   /* «командировочных», «Командировка»: a narrow column breaks them at a soft hyphen (with a dash), not anywhere inside the word */
   const row=(name,x,y,kind,cls='')=>`<div class="cmp-row ${cls}"><span class="cmp-name">${name.replace(/^Остаток (?=команди)/,'Остаток<br>').replace(/команди(?=ров)/gi,'$&\u00ad')}</span><span class="cmp-amount">${m0(x)}</span><span class="cmp-amount">${m0(y)}</span>${delta(x,y,kind)}</div>`;
@@ -6174,7 +6177,7 @@ function renderCompare(){
   /* «Отдельно» (owner, 05.12.2026, variant 2): Семья, Брокер, Копильник, Садака, Закят, «Добавлено…» as their own group; Семья is out of the limit since; «Добавлено…» counts in the limit, so it stands in «Траты в лимит» only — in both groups
      their totals together were more than was spent (owner, 23.12.2026) */
   const sumOf=m=>Object.values(m).reduce((t,v)=>t+v,0), apart=Object.keys({...a.sepBy,...b.sepBy}).every(c=>CAT[c]?.g==='sep')?GH.sep:'Вне лимита';
-  const dd=(ma,mb,c)=>Math.abs(Math.round(ma[c]||0)-Math.round(mb[c]||0));
+  const dd=(ma,mb,c)=>Math.abs(Math.round(r2(ma[c]||0))-Math.round(r2(mb[c]||0)));
   const cats=(ma,mb,keep=()=>true)=>{const l=Object.keys({...ma,...mb}).filter(c=>keep(c)&&(Math.abs(ma[c]||0)>=0.005||Math.abs(mb[c]||0)>=0.005)).sort((x,y)=>dd(ma,mb,y)-dd(ma,mb,x)||byRank(x,y));
     return l.map((c,i)=>{const n=String(CAT[c]?.name||'Другое'),cls='sub'+(n.split(/\s+/).some(w=>w.length>11)?' long-label':'');return row(esc(n),ma[c]||0,mb[c]||0,null,cls).replace('<div',i<4?'<div':'<div hidden')}).join('')+(l.length>4?`<button type="button" class="cmp-more">Ещё ${l.length-4} ›</button>`:'')};
   if(!a.any&&!b.any){$('cmp').innerHTML='<div class="empty"><p>Записей за эти месяцы пока нет.</p></div>';return}
@@ -7577,8 +7580,22 @@ function normBackup(d){
   const tm=(o,ks,w)=>ks.forEach(k=>set(o,k,v=>fut(N(v,w,'неверное время'),w)));
   const day=(v,w)=>isoOk(v)?v:no(w,'неверная дата',v);
   const amt=(v,w)=>r2(big(N(v,w,'неверная сумма'),w,v));
+  /* the same record twice (one id, every field equal) — a file put together by hand: the app gives each its own id. It is loaded once, and
+     he is told before he confirms; two purchases alike have different ids and both stay (owner, 27.12.2026). Two different debts under
+     one id: their records can't be told apart — the file is turned down */
+  let twins=0;const once=(l,debt)=>{const seen=new Map();return l.filter((x,n)=>{if(!x||typeof x!=='object'||x.id==null||x.id==='')return true;
+    const k=String(x.id), v=JSON.stringify(Object.keys(x).sort().map(q=>[q,x[q]]));if(!seen.has(k)){seen.set(k,v);return true}
+    if(seen.get(k)===v){twins++;return false}if(debt)no(`долга № ${n+1}`,'тот же номер, что у другого долга');return true})};
+  d={...d,items:once(d.items),...(Array.isArray(d.debts)?{debts:once(d.debts,true)}:{})};
   const items=d.items.map((x,n)=>{const w=`записи № ${n+1}`, i={...obj(x,w)};
-    i.date=day(i.date,w);if(i.date>soon)no(w,'дата в будущем',i.date);i.amount=amt(i.amount,w);T(i,['type','cat','acc','from','to','label','note','dir','scope','debt'],w);tm(i,['created'],w);if(i.ev!=null&&!(typeof i.ev==='string'&&EV_ID.test(i.ev)))delete i.ev;delete i.id;return i});
+    i.date=day(i.date,w);if(i.date>soon)no(w,'дата в будущем',i.date);i.amount=amt(i.amount,w);T(i,['type','cat','acc','from','to','label','note','dir','scope','debt'],w);tm(i,['created'],w);
+    /* what the app never saves: a kind of record it doesn't know (it would count as spending), a debt's record that goes neither way,
+       a transfer with one account or from an account to itself (it would change «Всего денег»). A sum of 0 stays: a damaged one is healed to it (parse) */
+    if(i.type&&!['in','out','transfer','tr','debt'].includes(i.type))no(w,'неизвестный вид операции',i.type);
+    if(i.type==='debt'&&!['in','out','back','pay'].includes(i.dir))no(w,'непонятно, кто кому дал в долг',i.dir);
+    if(i.type==='transfer'&&(!i.from?.trim()||!i.to?.trim()))no(w,`(перевод, ${i.date}) не указан счёт`);
+    if(i.type==='transfer'&&i.from===i.to)no(w,`(перевод, ${i.date}) один и тот же счёт с обеих сторон`);
+    if(i.ev!=null&&!(typeof i.ev==='string'&&EV_ID.test(i.ev)))delete i.ev;delete i.id;return i});
   const debts=(d.debts==null?[]:list(d.debts,'списка долгов')).map((x,n)=>{const w=`долга № ${n+1}`, o={...obj(x,w)};
     if(typeof o.name!=='string'||!o.name.trim()) no(w,'нет имени');o.name=cut(o.name);
     o.amount=amt(o.amount,w);set(o,'returned',v=>amt(v,w));set(o,'forgiven',v=>amt(v,w));
@@ -7650,11 +7667,13 @@ function normBackup(d){
   /* a copy from an older version: its zakat broker value joins the account, as on start */
   Object.assign(st,brokerOne(st)||{});Object.assign(st,dayPut(st)||{});
   const ex=typeof d.exported==='string'?new Date(d.exported):null;
-  return {items:items.map((i,k)=>({...i,id:iids[k],...(i.debt?{debt:dmap[i.debt]||i.debt}:{})})),debts,settings:st,when:ex&&!isNaN(ex)?dayText(iso(ex)):'',exAt:ex&&!isNaN(ex)?+ex:0};
+  return {items:items.map((i,k)=>({...i,id:iids[k],...(i.debt?{debt:dmap[i.debt]||i.debt}:{})})),debts,settings:st,twins,when:ex&&!isNaN(ex)?dayText(iso(ex)):'',exAt:ex&&!isNaN(ex)?+ex:0};
 }
 /* the file is read first; if there is anything to lose, the button says what is in it and a second tap replaces */
 let restorePend=null, restoreT;
 const restoreReset=()=>{const b=$('restoreBtn');clearTimeout(restoreT);restorePend=null;b.textContent='Загрузить копию';b.style.color='';b.setAttribute('aria-label','Загрузить резервную копию')};
+/* the same records left out of a loaded file (normBackup) */
+const twinsOf=d=>d.twins?`. Повторы той же записи (${d.twins}) пропущены`:'';
 const nRec=d=>`${d.items.length} ${plural(d.items.length,'запись','записи','записей')}, ${d.debts.length} ${plural(d.debts.length,'долг','долга','долгов')}`;
 /* «Вернуть прежние данные» (owner's choice, 11.11.2026): there while the data «Загрузить копию» replaced are kept one step back
    (store.prevInfo) — with the day they were replaced. The first tap says what comes back, the second does it; what is on screen
@@ -7708,7 +7727,7 @@ async function applyRestore(d,done='Загружено'){
   hideBroken();
   /* no room for both sets: the replaced one isn't kept — said, or he would look for «Вернуть прежние данные» */
   if(had&&!store.prevInfo()) toast(done+': '+nRec(d)+'. Прежние данные не поместились в память браузера — вернуть их кнопкой нельзя',null,8000);
-  else toast(done+': '+nRec(d));
+  else toast(done+': '+nRec(d)+twinsOf(d),null,d.twins?6000:0);
 }
 $('restoreBtn').onclick=async()=>{
   const p=restorePend;
@@ -7738,7 +7757,7 @@ $('restoreFile').onchange=async e=>{
   /* picked from the banner: the question is asked in the window on «Деньги» — on a closed one it is neither seen nor answered */
   if($('bkModal').hidden){if(state.tab!=='money')setTab('money');$('bkModal').hidden=false;dlgSync()}
   const b=$('restoreBtn');restorePend={d,t:Date.now()};b.style.color='var(--bad)';
-  b.textContent=`Копия${d.when?' от '+d.when:''}: ${nRec(d)}. Текущие данные заменятся${prevLost()} — нажмите ещё раз`;
+  b.textContent=`Копия${d.when?' от '+d.when:''}: ${nRec(d)}${twinsOf(d)}. Текущие данные заменятся${prevLost()} — нажмите ещё раз`;
   /* the screen reader hears the question: the button's fixed label (aria-label) would stand for it instead of this text */
   b.removeAttribute('aria-label');say(b.textContent);
   b.scrollIntoView?.({block:'center'});restoreT=setTimeout(restoreReset,15000);
