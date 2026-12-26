@@ -318,6 +318,40 @@ input,textarea{-webkit-touch-callout:default;-webkit-user-select:text;user-selec
 /* the way to the year: a quiet line under everything on «Итоги» */
 .yopen{align-self:center;min-height:44px;margin:0 auto;padding:0 16px;border:0;background:none;color:var(--muted);font-size:14px;font-weight:500}
 .yopen[hidden]{display:none}
+.yopen+.yopen{margin-top:-10px}
+/* the window of figures (#infoSheet): the year's cards; a quiet line under them */
+#infoSheet .zsheet-panel{width:min(440px,100%);padding:0 var(--pad-card) 16px}
+.ihead{grid-template-columns:44px minmax(0,1fr) 44px}
+.ihead .iconbtn[hidden]{display:block!important;visibility:hidden}
+#infoBox{display:flex;flex-direction:column;gap:14px}
+#infoBox h3{margin:0 0 6px 2px}
+#infoBox p{margin:0 2px;font-size:14px;line-height:1.45;color:var(--muted)}
+#infoBox .yopen{margin:0 auto}
+#infoBox .big{display:block;margin:2px 0;text-align:center;font-family:var(--f-display);font-size:30px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+#infoBox .big.neg{color:var(--bad)}
+.ycard b.pos{color:var(--good-ink)}.ycard b.neg{color:var(--bad)}
+.ycard small{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
+.ycard>div.tot{font-weight:600}
+.ycard>button{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-3);width:100%;min-height:44px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font-size:15px;text-align:left}
+.ycard>button:last-child{border-bottom:0}
+.ycard .pswitch{min-height:44px;font-size:15px;font-weight:400}
+.icalc{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.icalc label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:13px;color:var(--muted)}
+.icalc .err,.icalc .pswitch{grid-column:1/-1}
+.iper{display:flex;flex-wrap:wrap;gap:6px}
+.iper .chip[aria-pressed="true"]{background:var(--accent-btn);border-color:var(--accent-btn);color:#fff}
+.iown{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.iown label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:13px;color:var(--muted)}
+/* spending by days, weeks or months: one hue, thin columns from a common line; a tap (or an arrow key) names one under them */
+.ibars{display:flex;align-items:flex-end;gap:2px;height:96px;border-bottom:1px solid var(--line)}
+.ibars button{flex:1 1 0;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center;padding:0;border:0;background:none}
+.ibars i{display:block;width:100%;max-width:22px;min-height:0;border-radius:4px 4px 0 0;background:var(--accent)}
+.ibars:has([aria-pressed="true"]) button:not([aria-pressed="true"]) i{opacity:.45}
+[data-theme="dark"] .ibars i{background:var(--burgundy-light)}
+.ibar-t{min-height:20px;text-align:center}
+.mfree{min-height:44px;margin:0 auto -10px;padding:0 14px;border:0;background:none;color:var(--ink);font-size:14px;font-weight:500}
+.mfree[hidden]{display:none}
+.cmp-note .linkbtn{display:block;min-height:36px;padding:0}
 /* the year's spending in the black look: the light wine of the month's «Расходы» */
 [data-theme="dark"] .ycard .yout b{color:var(--burgundy-light)}
 @media(max-width:359px){.ymon{column-gap:14px;padding-inline:10px}.ymon>*{font-size:12px;gap:3px}.ymon[data-long]>*{font-size:11px;letter-spacing:-.02em}}
@@ -2416,6 +2450,7 @@ const Guard=(()=>{
       <span class="lbl">Всего денег</span>
       <span class="big" id="moneyTotal">—</span>
       <span class="msub" id="moneyAsOf"></span>
+      <button type="button" class="mfree" id="freeOpen" aria-haspopup="dialog" hidden></button>
     </section>
     <div class="wallets" id="wallets"></div>
     <button type="button" class="zline" id="zakatLine" hidden></button>
@@ -2593,6 +2628,7 @@ const Guard=(()=>{
       </div>
     </div>
     <button type="button" class="yopen" id="yearOpen" aria-haspopup="dialog" hidden></button>
+    <button type="button" class="yopen" id="rangeOpen" aria-haspopup="dialog" hidden>За любой срок ›</button>
   </div>
 
 </main>
@@ -2636,6 +2672,14 @@ const Guard=(()=>{
     <h2 class="sr" id="yearT" tabindex="-1">Итоги за год</h2>
     <div class="yhead"><button type="button" class="iconbtn" id="yPrev" aria-label="Предыдущий год">‹</button><b id="yTitle" aria-live="polite">—</b><button type="button" class="iconbtn" id="yNext" aria-label="Следующий год">›</button><button type="button" class="dp-x" data-yx aria-label="Закрыть">✕</button></div>
     <div id="yearBox"></div>
+  </div>
+</div>
+<!-- one window for what is only looked at: «Свободные деньги», an account's «Вложения», «Калькулятор», «За любой срок» (renderInfo) -->
+<div class="zsheet" id="infoSheet" hidden role="dialog" aria-modal="true" aria-labelledby="infoT">
+  <div class="sheet-bg" data-ix></div>
+  <div class="zsheet-panel">
+    <div class="yhead ihead"><button type="button" class="iconbtn" id="infoBack" aria-label="Назад">‹</button><b id="infoT" tabindex="-1">—</b><button type="button" class="dp-x" data-ix aria-label="Закрыть">✕</button></div>
+    <div id="infoBox"></div>
   </div>
 </div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
@@ -3438,7 +3482,7 @@ function render(){
   /* one part that fails to draw (damaged saved data) doesn't leave the other tabs at «Загружаю…» */
   try{applyAccs()}catch(e){console.error(e)}
   try{applyCats()}catch(e){console.error(e)}
-  for(const f of [renderTabs,renderSys,scopeFollow,renderLedger,renderDebts,renderSets,renderYear]) try{f()}catch(e){console.error(e)}
+  for(const f of [renderTabs,renderSys,scopeFollow,renderLedger,renderDebts,renderSets,renderYear,renderInfo]) try{f()}catch(e){console.error(e)}
   try{renderItemEditor()}catch(e){console.error(e)}
   if(fo&&fo!==document.body&&!fo.isConnected){const n=refind(fo);if(n&&n.getClientRects().length)n.focus({preventScroll:true})}
   /* held: where the tap left it — after the redraw and whatever its handler brought into view right after (inView; the top is not that) */
@@ -4334,7 +4378,7 @@ const WHELP='Впишите, сколько там сейчас. Дальше с
 const wName=x=>hasOwn(WNAME,x)?WNAME[x]:'';
 const fromAcc=id=>hasOwn(WFROM,id)?WFROM[id]:'', toAcc=id=>hasOwn(WTO,id)?WTO[id]:'';
 /* savings accounts: a typed amount that differs is a change in value, not income or spending */
-const SAVE_ACCS=['broker','piggy'];
+const SAVE_ACCS=['broker','piggy'], isSave=id=>SAVE_ACCS.includes(id)||ALL_ACCS.find(w=>w.id===id)?.g==='save';
 /* start amount + every record after it: its own account, transfers, and money sent to broker / piggy bank */
 function walletDelta(i,id){
   const a=+i.amount||0, t=typeOf(i), c=catOf(i.cat).id;
@@ -4451,14 +4495,14 @@ function renderWallets(){
   if(state.accSet&&!ed&&!state.recon) html+=state.accEd?accEdHtml():accSetHtml();
   if(ed){
     const cur=walletValue(ed.id);
-    html+=`<div class="wmodal" role="dialog" aria-modal="true" aria-labelledby="wT"><div class="sheet-bg" data-wclose></div><form class="wallet-edit" id="wForm"><div class="dp-head"><div class="dp-t"><b id="wT" tabindex="-1">${ed.name}</b></div><button type="button" class="dp-x" data-wclose aria-label="Закрыть">✕</button></div><p>${WHELP}</p><div class="row"><input id="wInput" class="num" inputmode="decimal" placeholder="Сумма, ₽" value="${cur===null||cur<0?'':vIn(cur)}" aria-label="${ed.name}" aria-describedby="wErr"><button class="primary" type="submit">Сохранить</button><button class="linkbtn" type="button" id="wCancel">Отмена</button></div><p class="err" role="alert" id="wErr" hidden></p></form></div>`;
+    html+=`<div class="wmodal" role="dialog" aria-modal="true" aria-labelledby="wT"><div class="sheet-bg" data-wclose></div><form class="wallet-edit" id="wForm"><div class="dp-head"><div class="dp-t"><b id="wT" tabindex="-1">${ed.name}</b></div><button type="button" class="dp-x" data-wclose aria-label="Закрыть">✕</button></div><p>${WHELP}</p><div class="row"><input id="wInput" class="num" inputmode="decimal" placeholder="Сумма, ₽" value="${cur===null||cur<0?'':vIn(cur)}" aria-label="${ed.name}" aria-describedby="wErr"><button class="primary" type="submit">Сохранить</button><button class="linkbtn" type="button" id="wCancel">Отмена</button></div><p class="err" role="alert" id="wErr" hidden></p>${cur!==null&&isSave(ed.id)?`<button type="button" class="linkbtn" id="wInv">Вложено и прибыль ›</button>`:''}</form></div>`;
   }
   /* the account is gone (cleared or replaced in another open copy of the app): nothing to check it against — the question goes */
   if(state.recon&&walletValue(state.recon.id)===null) state.recon=null;
   const rc=state.recon;
   /* broker account and piggy bank: the difference is a change in value — only the new amount, no income or spending record */
   /* another open copy of the app may have changed this account since the question came up: the difference is from what it holds now */
-  if(rc){rc.from=walletValue(rc.id);const d=r2(rc.to-rc.from), sv=SAVE_ACCS.includes(rc.id), ok=Math.abs(d)<1, eq=d===0;
+  if(rc){rc.from=walletValue(rc.id);const d=r2(rc.to-rc.from), sv=isSave(rc.id), ok=Math.abs(d)<1, eq=d===0;
     html=`<div class="wmodal" role="dialog" aria-modal="true" aria-labelledby="rcT"><div class="sheet-bg" data-wclose></div><div class="recon"><div class="dp-head"><div class="dp-t"><b>Проверка остатка</b></div><button type="button" class="dp-x" data-wclose aria-label="Закрыть">✕</button></div><p id="rcT" tabindex="-1"><b>${esc(WNAME[rc.id])}</b>: в приложении ${money(rc.from)}, ${sv?'сейчас':'на самом деле'} ${money(rc.to)}.</p>
       <p>${eq?'Разницы больше нет: сумма уже сходится с записями.':ok?`Разница меньше рубля: ${d>0?'+':''}${money(d)}. Её можно просто поправить.`:`${sv?'Изменение':'Разница'} <b class="${d<0?'neg':'pos'}">${d>0?'+':''}${money(d)}</b> — ${sv?'изменилась стоимость. Это не доход и не трата: в лимит и в процент на брокер не попадёт':d<0?'похоже, какую-то трату не записали':'похоже, какой-то доход не записали'}.`}</p>
       <div class="row">${sv||ok?`<button class="primary" id="rcFix">${ok?'Сохранить сумму':'Обновить сумму (изменилась стоимость)'}</button>`:`<button class="primary" id="rcAdd">${d<0?'Записать как неучтённую трату':'Записать как неучтённый доход'}</button><button class="ghost" id="rcFix">Просто исправить сумму</button>`}<button class="linkbtn" id="rcCancel">Отмена</button></div></div></div>`+html}
@@ -4481,6 +4525,7 @@ function renderWallets(){
     $('rcFix').onclick=async()=>{fresh();state.recon=null;if(await saveSettings({wallets:{...ws,[rc.id]:reAnchor(ws[rc.id],rc.to,rc.id)}}))toast(`${WNAME[rc.id]}: ${money(rc.to)}`);else{state.recon=rc;render()}};
     $('rcCancel').onclick=()=>modalOut(box.querySelector('.wmodal'),()=>{fresh();state.recon=null;render()});
   }
+  if($('wInv')) $('wInv').onclick=()=>{const id=ed.id;modalOut(box.querySelector('.wmodal'),()=>{fresh();state.editing=null;render();openInfo({k:'inv',id})})};
   /* the transfer form takes the place of its link, under the zakat card */
   /* the transfer opens as a window in the middle of the screen, over «Деньги» */
   $('moneyActs').innerHTML='<button type="button" class="mrow" id="xOpen" aria-haspopup="dialog" aria-label="Перевод между счетами"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg><span class="ml">Перевод</span></button>'
@@ -5969,13 +6014,14 @@ const mLabel=DF({month:'long',year:'numeric'});
 const mShort=DF({month:'short'});
 const keyDate=k=>{const [y,m]=String(k).split('-').map(Number);return new Date(y,m-1,1)};
 const prevKey=k=>{const d=keyDate(k);d.setMonth(d.getMonth()-1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`};
-function monthStats(k){
+/* to: only up to that day of the month («с 1 по N» in «Сравнение») */
+function monthStats(k,to){
   /* a trip result of 0 ₽ (zeroEnd) is not shown anywhere: a month with only it is an empty one */
-  const it=state.items.filter(i=>typeof i.date==='string'&&i.date.startsWith(k)&&!zeroEnd(i));
+  const it=state.items.filter(i=>typeof i.date==='string'&&i.date.startsWith(k)&&(!to||+i.date.slice(8)<=to)&&!zeroEnd(i));
   const own=it.filter(i=>!isTrip(i)), out=own.filter(i=>typeOf(i)==='out'), inc=own.filter(i=>typeOf(i)==='in'), lim=out.filter(recInLim);
   const by=list=>{const m={};list.forEach(i=>{const c=catOf(i.cat).id;m[c]=(m[c]||0)+(+i.amount||0)});return m};
   /* the overspend of a trip not yet ended counts in the limit of the month of its spending, as on Учёт (renderLedger) — under «Добавлено на командировку», the record it becomes when the trip ends */
-  const ov=tripOverRec(k)?.amount||0, limBy=by(lim), sepBy=by(out.filter(i=>!recInLim(i)));if(ov)limBy.trip_extra=(limBy.trip_extra||0)+ov
+  const tv=tripOverRec(k), ov=tv&&(!to||+tv.date.slice(8)<=to)?tv.amount:0, limBy=by(lim), sepBy=by(out.filter(i=>!recInLim(i)));if(ov)limBy.trip_extra=(limBy.trip_extra||0)+ov
   /* any: a month with only trip, zakat or broker records is not an empty one.
      broker: what went in minus what came out — in kopecks, so 0,1 + 0,2 − 0,3 is 0 */
   return {any:it.length>0,inc:sum(inc),incBy:by(inc),lim:sum(lim)+ov,limBy,sepBy,
@@ -6021,6 +6067,209 @@ function closeYear(){const m=$('yearSheet');modalOut(m,()=>{m.hidden=true;dlgSyn
 const yearStep=(d,o)=>{const b=document.activeElement;yearGo(state.yr+d);if(b?.disabled)$(o).focus({preventScroll:true})};
 $('yearOpen').onclick=openYear;$('yPrev').onclick=()=>yearStep(-1,'yNext');$('yNext').onclick=()=>yearStep(1,'yPrev');
 document.querySelectorAll('[data-yx]').forEach(b=>b.onclick=closeYear);
+/* ---------- the window of figures (#infoSheet) ----------
+   Nothing here changes a record. state.info: {k:'free'} · {k:'inv',id} · {k:'calc',from} · {k:'range',p,…} */
+const infoRow=(n,v,c='',sub='')=>`<div${c==='tot'?' class="tot"':''}><span>${n}${sub?`<small>${sub}</small>`:''}</span><b${c&&c!=='tot'?` class="${c}"`:''}>${v}</b></div>`;
+function openInfo(o){state.info=o;$('infoSheet').hidden=false;renderInfo();$('infoSheet').querySelector('.zsheet-panel').scrollTop=0;dlgSync()}
+function closeInfo(){const m=$('infoSheet');modalOut(m,()=>{m.hidden=true;state.info=null;dlgSync()})}
+function infoBack(){const b=state.info?.back;if(b)openInfo(b);else closeInfo()}
+function renderInfo(){
+  const f=freeNow(), b=$('freeOpen');b.hidden=!f;
+  if(f)b.textContent=(f.free<0?`Не хватает ${money(-f.free)}`:`Свободно ${money(f.free)}`)+' ›';
+  $('rangeOpen').hidden=!state.items.length;
+  const i=state.info;if(!i||$('infoSheet').hidden)return;
+  $('infoBack').hidden=!i.back;
+  ({free:infoFree,inv:infoInv,calc:infoCalc,range:infoRange})[i.k](i,$('infoBox'));
+}
+$('infoBack').onclick=infoBack;document.querySelectorAll('[data-ix]').forEach(b=>b.onclick=closeInfo);
+$('freeOpen').onclick=()=>openInfo({k:'free'});$('rangeOpen').onclick=()=>openInfo({k:'range',p:'month'});
+
+/* «Свободные деньги»: what lies on the cards and in cash less what is not free — each taken off once.
+   Savings and the accounts he left out («Подушка», unless he says otherwise) are not in it, so nothing that lies there is taken off either.
+   An overspent trip takes nothing (left < 0): that money has left the accounts already. Income still to come is not counted.
+   null — no such account has a sum yet */
+const freeOff=()=>Array.isArray(state.settings.freeOff)?state.settings.freeOff:['cash'];
+const freeAccs=()=>ALL_ACCS.filter(w=>w.g!=='save'&&walletValue(w.id)!==null&&!veiled(w.id)&&(!accHidden(w.id)||Math.abs(walletValue(w.id))>=0.005));
+/* payments that repeat, from now to the end of the month: every date of each */
+function freeEvery(){
+  const end=evDay(now.getFullYear(),now.getMonth(),31);let v=0,n=0;
+  for(const r of evList()) if(r.type==='out'&&!r.off) for(let d=r.next;d<=end;d=evStep(d,r.day)){v+=+r.amount;n++}
+  return {v:r2(v),n};
+}
+function freeNow(){
+  const all=freeAccs(), off=freeOff(), L=all.filter(w=>!off.includes(w.id));if(!L.length)return null;
+  const have=r2(L.reduce((a,w)=>a+walletValue(w.id),0)), s=state.settings, ev=freeEvery();
+  const trip=tripsOn()?Math.max(0,tripNow().left):0, bro=s.showBroker!==false?Math.max(0,brokerOwed()||0):0, zak=zakOn()?Math.max(0,zLedger(zset()).owed||0):0;
+  const owe=r2(state.debts.filter(d=>d.mine).reduce((a,d)=>a+debtLeft(d),0));
+  return {have,accs:L,rest:all.filter(w=>off.includes(w.id)),all,trip:r2(trip),bro:r2(bro),zak:r2(zak),owe,ev,free:r2(have-trip-bro-zak-owe-ev.v)};
+}
+function infoFree(i,box){
+  $('infoT').textContent='Свободные деньги';
+  const f=freeNow();if(!f){box.innerHTML='<div class="empty"><p>Впишите, сколько денег на картах и наличными.</p></div>';return}
+  const m=v=>'−'+money(v), lim=limitAt(iso(now).slice(0,7)), left=lim?r2(lim-monthStats(iso(now).slice(0,7)).lim):null;
+  box.innerHTML=`<div><b class="big${f.free<0?' neg':''}">${money(f.free)}</b><p style="text-align:center">${f.free<0?'не хватает, если отдать и отложить всё сразу':'останется, если отдать и отложить всё сразу'}</p></div>
+    <div class="ycard">${infoRow('Сейчас на счетах',money(f.have),'',esc(f.accs.map(w=>w.name).join(', ')))}
+    ${f.trip?infoRow('Командировочные',m(f.trip)):''}${f.bro?infoRow('Не отложено на брокер',m(f.bro)):''}${f.zak?infoRow('Закят к оплате',m(f.zak)):''}${f.owe?infoRow('Я должен',m(f.owe)):''}
+    ${f.ev.n?infoRow('Платежи до конца месяца',m(f.ev.v),'',`${f.ev.n} ${plural(f.ev.n,'платёж','платежа','платежей')}, которые повторяются`):''}${infoRow('Свободно',money(f.free),'tot')}</div>
+    ${left===null?'':`<p>По лимиту на месяц ${left<0?`перерасход ${money(-left)}`:`ещё можно потратить ${money(left)}`}.</p>`}
+    <details><summary>Какие счета считать</summary><div class="ycard" id="freeSet">${f.all.map(w=>`<button type="button" class="pswitch" role="switch" data-fo="${w.id}" aria-checked="${!freeOff().includes(w.id)}"><span>${esc(w.name)}</span><i aria-hidden="true"></i></button>`).join('')}</div></details>
+    <p>Накопления${f.rest.length?' и «'+f.rest.map(w=>esc(w.name)).join('», «')+'»':''} сюда не входят. Будущая зарплата тоже.${ALL_ACCS.some(w=>w.g!=='save'&&veiled(w.id))?' Счета со скрытой суммой — тоже.':''}</p>`;
+  const d=box.querySelector('details');d.open=!!i.open;d.ontoggle=()=>i.open=d.open;
+  box.querySelectorAll('[data-fo]').forEach(b=>b.onclick=async()=>{const id=b.dataset.fo, o=freeOff(), nx=o.includes(id)?o.filter(x=>x!==id):[...o,id];
+    if(!f.all.some(w=>!nx.includes(w.id))){toast('Нужен хотя бы один счёт');return}
+    if(await saveSettings({freeOff:nx}))$('infoBox').querySelector(`[data-fo="${CSS.escape(id)}"]`)?.focus({preventScroll:true})});
+}
+
+/* «Вложения» of a savings account. Put in — his own money: the first sum known for the account (or what he typed: settings.inv {put, at})
+   and every transfer into it since. Taken — transfers out and spending from it. Now — the account's sum.
+   A salary, a debt repaid or spending there is his own money coming and going; «Проценты», «Дивиденды» and an old «Неучтённое» of a check are the profit.
+   Profit = now + taken − put in; it is a change of value: neither income, nor the limit, nor the 10 % — as before.
+   Taken money is profit first, his own only past it. The % a month — by what lay there and for how long (Dietz), not compounded */
+function invOf(id){
+  const w=(state.settings.wallets||{})[id];if(!w||typeof w.amount!=='number')return null;
+  const typed=(state.settings.inv||{})[id], hist=(w.hist||[]).filter(x=>x&&typeof x.amount==='number'), a=typed&&typeof typed.put==='number'?{amount:typed.put,at:typed.at,day:typed.day}:hist[0]||w;
+  const day0=anchorDay(a), t0=isoToDate(day0).getTime(), t1=isoToDate(iso(now)).getTime(), days=Math.max(0,Math.round((t1-t0)/864e5));
+  let put=a.amount, out=0, cap=a.amount*days;const flows=[];
+  for(const i of state.items){if(inAnchor(i,a,day0))continue;const d=walletDelta(i,id);if(!d)continue;
+    const c=catOf(i.cat).id, own=!(typeOf(i)==='in'&&(c==='interest'||c==='dividends'))&&i.label!=='Неучтённое', left=Math.max(0,Math.round((t1-isoToDate(i.date).getTime())/864e5));
+    if(own){if(d<0)out-=d;else put+=d;cap+=d*left}
+    flows.push({date:i.date,v:d,n:!own?CAT[c].name:d<0?'Снято':'Вложено'})}
+  /* the sums typed over the earlier ones: what each changed is the profit of that day */
+  const an=[...hist,...(w.reset?[]:[w])], grow=[];
+  for(let k=1;k<an.length;k++){const p=an[k-1], q=an[k], pd=anchorDay(p), qd=anchorDay(q);if((q.at||0)<=(a.at||0))continue;
+    let v=p.amount;for(const i of state.items) if(!inAnchor(i,p,pd)&&inAnchor(i,q,qd)) v+=walletDelta(i,id);
+    const g=r2(q.amount-v);if(Math.abs(g)>=0.005)grow.push({date:qd,v:g,n:'Изменилась стоимость'})}
+  put=r2(put);out=r2(out);const cur=walletValue(id), gain=r2(cur+out-put), avg=days?cap/days:0;
+  return {id,typed:!!typed,day0,days,put,out,cur,gain,pct:put>0?gain/put*100:null,mon:days>=28&&avg>0?gain/avg*100/(days/30.4375):null,
+    hand:r2(Math.max(0,Math.min(out,gain))),kept:r2(Math.max(0,gain-Math.max(0,Math.min(out,gain)))),
+    log:[...flows,...grow].sort((x,y)=>x.date<y.date?1:x.date>y.date?-1:0)};
+}
+const pct1=n=>{const v=Math.round(n*10)/10;return (v>0?'+':v<0?'−':'')+String(Math.abs(v)).replace('.',',')+'\u00a0%'}, pctIs=n=>n!==null&&Math.abs(n)>=0.05;
+function infoInv(i,box){
+  const w=ALL_ACCS.find(x=>x.id===i.id), v=w&&invOf(i.id);if(!v){closeInfo();return}
+  $('infoT').textContent=w.name;
+  if(veiled(w.id)){box.innerHTML='<div class="empty"><p>Сумма этого счёта скрыта.</p></div>';return}
+  box.innerHTML=`<div class="ycard">${infoRow('Вложено',money(v.put),'',`${v.typed?'вы указали на':'по записям с'} ${gDate(v.day0)}`)}${infoRow('Сейчас на счёте',money(v.cur))}${v.out?infoRow('Снято',money(v.out)):''}
+    ${infoRow('Прибыль',signed(v.gain)+(pctIs(v.pct)?` · ${pct1(v.pct)}`:''),tone(v.gain),!pctIs(v.mon)?'':`в среднем ${pct1(v.mon)} в месяц`)}
+    ${v.gain>0&&v.hand?infoRow('Из неё снято',money(v.hand))+(v.kept?infoRow('Осталась в деле',money(v.kept)):''):''}</div>
+    <p>Прибыль видна, когда вы вписываете новую сумму счёта. Она не доход месяца: в лимит и в процент на брокер не идёт.</p>
+    ${i.ed?`<form class="inline-edit" id="invForm" novalidate><input class="num" id="invPut" inputmode="decimal" autocomplete="off" aria-label="Сколько своих денег вложено на сегодня, ₽" placeholder="Вложено на сегодня, ₽" value="${vIn(v.put)}"><button class="primary" type="submit">Сохранить</button><button class="linkbtn" type="button" id="invNo">Отмена</button><p class="err" role="alert" id="invErr" hidden></p></form>`
+      :`<button type="button" class="linkbtn" id="invEd">Вложено другое — исправить</button>`}
+    ${v.log.length?`<details><summary>История (${v.log.length})</summary><div class="ycard">${v.log.slice(0,60).map(x=>infoRow(x.n,signed(x.v),x.n==='Изменилась стоимость'?tone(x.v):'',gDate(x.date))).join('')}</div></details>`:''}
+    <button type="button" class="yopen" id="invCalc">Посчитать, что будет дальше ›</button>`;
+  const d=box.querySelector('details');if(d){d.open=!!i.open;d.ontoggle=()=>i.open=d.open}
+  $('invCalc').onclick=()=>openInfo({k:'calc',back:{k:'inv',id:i.id},start:v.cur});
+  if($('invEd'))$('invEd').onclick=()=>{i.ed=1;renderInfo();$('invPut').focus({preventScroll:true})};
+  if($('invForm')){$('invNo').onclick=()=>{i.ed=0;renderInfo()};
+    $('invForm').onsubmit=async e=>{e.preventDefault();const x=parseNum($('invPut').value), er=$('invErr');
+      if(!(x>=0)||x>MAX_ENTRY*100){er.textContent=isNaN(x)?NUM_ERR+'.':'Проверьте сумму.';er.hidden=false;return}
+      /* what was taken out before is over with: from this day the count starts with the sum typed — the profit so far stays in it */
+      const old=state.settings.inv||{}, was=old[i.id], inv={...old,[i.id]:{put:r2(x),at:Date.now(),day:iso(now)}};
+      if(await saveSettings({inv})){i.ed=0;renderInfo();toast(`${w.name}: вложено ${money(x)}`,()=>{const {[i.id]:_,...o}=state.settings.inv||{};return store.patchSettings({inv:was?{...o,[i.id]:was}:o})})}}}
+}
+
+/* the calculator: month by month in whole kopecks; the % is counted on what lay there at the start of the month, his addition comes at its end.
+   A reckoning with the % he types — kept apart from what really came of an account */
+function calcGrow(start,add,pct,n,again){
+  let v=Math.round(start*100), put=v, hand=0;const a=Math.round(add*100);
+  for(let k=0;k<n;k++){const g=Math.round(v*pct/100);if(again)v+=g;else hand+=g;v+=a;put+=a}
+  return {end:v/100,put:put/100,hand:hand/100,gain:(v+hand-put)/100};
+}
+function infoCalc(i,box){
+  $('infoT').textContent='Калькулятор';
+  i.v||={s:i.start>0?vIn(i.start):'',a:'',p:'',n:'12',again:true};
+  if(!$('icForm')){
+    box.innerHTML=`<form class="icalc" id="icForm" novalidate><label>Сейчас, ₽<input id="icS" class="num" inputmode="decimal" autocomplete="off"></label><label>Добавлять в месяц, ₽<input id="icA" class="num" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+      <label>Процент в месяц<input id="icP" class="num" inputmode="decimal" autocomplete="off" placeholder="Например, 2"></label><label>Сколько месяцев<input id="icN" class="num" inputmode="numeric" autocomplete="off"></label>
+      <button type="button" class="pswitch" id="icR" role="switch"><span>Прибыль оставлять в деле</span><i aria-hidden="true"></i></button></form><div id="icOut" aria-live="polite"></div>
+      <p>Это расчёт при одинаковом проценте каждый месяц, а не обещание. В ваши суммы он не попадает.</p>`;
+    for(const [id,k] of [['icS','s'],['icA','a'],['icP','p'],['icN','n']]){$(id).value=i.v[k];$(id).oninput=()=>{i.v[k]=$(id).value;calcOut(i)}}
+    $('icR').onclick=()=>{i.v.again=!i.v.again;calcOut(i)};$('icForm').onsubmit=e=>e.preventDefault();
+  }
+  calcOut(i);
+}
+function calcOut(i){
+  const V=k=>i.v[k].trim()?parseNum(i.v[k]):0, s=V('s'), a=V('a'), p=V('p'), n=V('n'), o=$('icOut');$('icR').setAttribute('aria-checked',i.v.again);
+  const bad=[s,a,p,n].some(isNaN)?NUM_ERR+'.':s>1e9||a>1e8?'Сумма слишком большая.':p>100?'Процент в месяц — не больше 100.':n!==Math.round(n)||n>600?'Месяцев — целое число, не больше 600.':'';
+  if(bad||!p||!n||!(s+a)){o.innerHTML=`<p${bad?' class="err"':''}>${bad||'Впишите сумму, процент и срок.'}</p>`;return}
+  const r=calcGrow(s,a,p,n,i.v.again);if(!(r.end<1e13)){o.innerHTML='<p class="err">Получается слишком большое число — проверьте процент и срок.</p>';return}
+  o.innerHTML=`<div class="ycard">${infoRow('Своих денег',money(r.put))}${infoRow(`Прибыль за ${n} мес.`,money(r.gain),'pos',i.v.again?'':'на руки, по месяцам')}${infoRow('Будет на счёте',money(r.end),'tot')}</div>`;
+}
+
+/* «За любой срок»: own income and spending between two days, by the rules of a month (renderLedger), against the stretch before —
+   the same number of days gone: the 1st to the 20th against the 1st to the 20th */
+const dayAdd=(s,n)=>{const d=isoToDate(s);d.setDate(d.getDate()+n);return iso(d)}, dayGap=(a,b)=>Math.round((isoToDate(b)-isoToDate(a))/864e5);
+const RP=[['day','Сегодня'],['yday','Вчера'],['week','Неделя'],['month','Месяц'],['quarter','Квартал'],['year','Год'],['own','Свои даты']];
+function rangeOf(i,t=iso(now)){
+  const y=+t.slice(0,4), m=+t.slice(5,7)-1, D=(a,b,c)=>iso(new Date(a,b,c)), back=(a,b,c)=>D(a,b,Math.min(c,new Date(a,b+1,0).getDate()));
+  if(i.p==='yday'){const d=dayAdd(t,-1);return {from:d,to:d,pf:dayAdd(d,-1),pt:dayAdd(d,-1)}}
+  if(i.p==='week'){const f=dayAdd(t,-((isoToDate(t).getDay()+6)%7));return {from:f,to:t,pf:dayAdd(f,-7),pt:dayAdd(t,-7)}}
+  if(i.p==='month')return {from:D(y,m,1),to:t,pf:D(y,m-1,1),pt:back(y,m-1,+t.slice(8))};
+  if(i.p==='quarter'){const q=m-m%3;return {from:D(y,q,1),to:t,pf:D(y,q-3,1),pt:back(y,m-3,+t.slice(8))}}
+  if(i.p==='year')return {from:D(y,0,1),to:t,pf:D(y-1,0,1),pt:back(y-1,m,+t.slice(8))};
+  if(i.p==='own'&&isoOk(i.from)&&isoOk(i.to)&&i.from<=i.to){const n=dayGap(i.from,i.to)+1;return {from:i.from,to:i.to,pf:dayAdd(i.from,-n),pt:dayAdd(i.from,-1)}}
+  return {from:t,to:t,pf:dayAdd(t,-1),pt:dayAdd(t,-1)};
+}
+function rangeStats(from,to){
+  const L=state.items.filter(i=>typeof i.date==='string'&&i.date>=from&&i.date<=to&&!isTrip(i)&&!zeroEnd(i)), outs=L.filter(i=>typeOf(i)==='out'), incs=L.filter(i=>typeOf(i)==='in');
+  for(const k of Object.keys(tripOverBy())){const o=tripOverRec(k);if(o.date>=from&&o.date<=to)outs.push(o)}
+  const by={};outs.forEach(i=>{const c=catOf(i.cat).id;by[c]=(by[c]||0)+(+i.amount||0)});
+  return {outs,out:r2(sum(outs)),inc:r2(sum(incs)),lim:r2(sum(outs.filter(recInLim))),by};
+}
+/* the columns: days up to a month, weeks up to four, else months */
+function rangeBars(from,to,outs){
+  const n=dayGap(from,to)+1, L=[], put=(a,b,t)=>L.push({a,b,t,v:0});
+  if(n<=31)for(let d=from;d<=to;d=dayAdd(d,1))put(d,d,dayText(d));
+  else if(n<=124)for(let d=from;d<=to;d=dayAdd(d,7)){const e=dayAdd(d,6)<to?dayAdd(d,6):to;put(d,e,`${dayText(d)} — ${dayText(e)}`)}
+  else for(let d=from;d<=to;){const e0=evDay(+d.slice(0,4),+d.slice(5,7)-1,31), e=e0<to?e0:to;put(d,e,mLabel.format(isoToDate(d)).replace(/\s*г\.$/,''));d=dayAdd(e,1)}
+  for(const i of outs){const b=L.find(x=>i.date>=x.a&&i.date<=x.b);if(b)b.v+=+i.amount||0}
+  return L;
+}
+/* what is said in words: only from his own records, only when it is worth it; nothing to say — nothing is said */
+function rangeSay(i,R,S,P){
+  const out=[], n=dayGap(R.from,R.to)+1;
+  if(P&&P.out>=1&&n>=5){const d=Object.keys({...S.by,...P.by}).map(c=>[c,r2((S.by[c]||0)-(P.by[c]||0))]).sort((a,b)=>b[1]-a[1]), up=d[0], dn=d[d.length-1];
+    if(up&&up[1]>=Math.max(500,P.out*.05))out.push(`Больше всего выросло: ${esc(CAT[up[0]].name)} — на ${money(up[1])}.`);
+    if(dn&&-dn[1]>=Math.max(500,P.out*.05))out.push(`Больше всего сократилось: ${esc(CAT[dn[0]].name)} — на ${money(-dn[1])}.`)}
+  const k=iso(now).slice(0,7), lim=limitAt(k), dn=now.getDate(), dm=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+  if(i.p==='month'&&lim&&dn>=7&&dn<dm){const f=r2(S.lim/dn*dm);out.push(`Если тратить в том же темпе, к концу месяца в лимит выйдет около ${fmt0.format(Math.round(f/100)*100)}\u00a0₽ из ${money(lim)}.`)}
+  const top=S.outs.filter(x=>!x.tripOver).sort((a,b)=>b.amount-a.amount)[0];
+  if(top&&S.outs.length>=5&&top.amount>=S.out*.15)out.push(`Самая крупная трата: ${esc(top.label||catOf(top.cat).name)} — ${money(top.amount)}, ${dayText(top.date)}.`);
+  return out;
+}
+/* a usual month: the mean of the last 3, 6 and 12 whole months — only when the records go that far back */
+function usualMonths(){
+  const L=state.items.filter(i=>typeof i.date==='string'&&typeOf(i)==='out'&&!isTrip(i)).reduce((a,i)=>i.date<a?i.date:a,'9'), res=[];
+  for(const n of [3,6,12]){const f=iso(new Date(now.getFullYear(),now.getMonth()-n,1)), t=iso(new Date(now.getFullYear(),now.getMonth(),0));if(L.slice(0,7)>f.slice(0,7))break;res.push([n,r2(rangeStats(f,t).out/n)])}
+  return res;
+}
+function infoRange(i,box){
+  $('infoT').textContent='За любой срок';
+  if(i.p==='own'&&!(isoOk(i.from)&&isoOk(i.to))){i.to=iso(now);i.from=dayAdd(i.to,-29)}
+  const R=rangeOf(i), S=rangeStats(R.from,R.to), P=rangeStats(R.pf,R.pt), n=dayGap(R.from,R.to)+1, B=n>1?rangeBars(R.from,R.to,S.outs):[], mx=Math.max(...B.map(b=>b.v),0);
+  const span=(a,b)=>a===b?dayText(a):`${dayText(a)} — ${dayText(b)}`, cats=Object.entries(S.by).filter(x=>x[1]>=0.005).sort((a,b)=>b[1]-a[1]), cut=i.all?cats:cats.slice(0,6);
+  /* the records begin after the earlier stretch does: a comparison would only mislead */
+  const from0=state.items.reduce((a,x)=>typeof x.date==='string'&&x.date<a?x.date:a,'9'), cmp=from0<=R.pf;
+  const diff=(x,y)=>{const d=r2(x-y);return y<0.005?(x<0.005?'':'раньше не было'):d===0?'столько же, сколько раньше':`${d>0?'больше':'меньше'} на ${money(Math.abs(d))}${pctIs(d/y*100)?` (${pct1(d/y*100)})`:''}`};
+  if(i.cat&&S.by[i.cat]!==undefined){const l=S.outs.filter(x=>catOf(x.cat).id===i.cat).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.created||0)-(a.created||0));
+    $('infoT').textContent=CAT[i.cat].name;$('infoBack').hidden=false;$('infoBack').onclick=()=>{i.cat=null;$('infoBack').onclick=infoBack;renderInfo()};
+    box.innerHTML=`<p>${span(R.from,R.to)} · ${l.length} ${plural(l.length,'запись','записи','записей')} · ${money(S.by[i.cat])}</p><div class="ycard">${l.slice(0,200).map(x=>infoRow(esc(x.label||x.note||CAT[i.cat].name),money(x.amount),'',dayText(x.date)+(wName(x.acc)?' · '+esc(wName(x.acc)):''))).join('')}</div>${l.length>200?'<p>Показаны последние 200.</p>':''}`;return}
+  $('infoBack').onclick=infoBack;
+  const say=rangeSay(i,R,S,cmp?P:null), us=i.p==='month'?usualMonths():[];
+  box.innerHTML=`<div class="iper" role="group" aria-label="Срок">${RP.map(([k,t])=>`<button type="button" class="chip" data-rp="${k}" aria-pressed="${k===i.p}">${t}</button>`).join('')}</div>
+    ${i.p==='own'?`<div class="iown"><label>С какого дня<input type="date" id="irF" value="${i.from}" max="${iso(now)}"></label><label>По какой<input type="date" id="irT" value="${i.to}" max="${iso(now)}"></label></div>${i.from>i.to?'<p class="err" role="alert">Первый день — позже последнего.</p>':''}`:''}
+    <div><h3>${span(R.from,R.to)}</h3><div class="ycard">${infoRow('Доходы',money(S.inc),'pos')}${infoRow('Расходы',money(S.out),'neg',n>1?`в среднем ${money(r2(S.out/n))} в день`:'')}${infoRow('Разница',signed(r2(S.inc-S.out)),tone(r2(S.inc-S.out)))}</div></div>
+    ${mx>0?`<div><div class="ibars" role="group" aria-label="Расходы по ${n<=31?'дням':n<=124?'неделям':'месяцам'}">${B.map((b,k)=>`<button type="button" data-ib="${k}" aria-pressed="false" aria-label="${esc(b.t)}: ${money(r2(b.v))}"><i style="height:${b.v>0?Math.max(2,b.v/mx*100):0}%"></i></button>`).join('')}</div><p class="ibar-t" id="ibarT" aria-live="polite">Расходы по ${n<=31?'дням':n<=124?'неделям':'месяцам'}</p></div>`:''}
+    ${cmp?`<div><h3>Против ${span(R.pf,R.pt)}</h3><div class="ycard">${infoRow('Расходы',money(P.out),'',diff(S.out,P.out))}${infoRow('Доходы',money(P.inc),'',diff(S.inc,P.inc))}</div></div>`:`<p>Сравнить не с чем: записи начинаются с ${dayText(from0)}.</p>`}
+    ${us.length?`<div><h3>Обычно за месяц уходит</h3><div class="ycard">${us.map(([k,v])=>infoRow(`В среднем за ${k} ${plural(k,'месяц','месяца','месяцев')}`,money(v))).join('')}</div></div>`:''}
+    ${say.length?`<div><h3>Заметно</h3>${say.map(t=>`<p>${t}</p>`).join('')}</div>`:''}
+    ${cats.length?`<div><h3>Куда ушли деньги</h3><div class="ycard">${cut.map(([c,v])=>`<button type="button" data-ic="${esc(c)}"><span>${esc(CAT[c].name)}<small>${Math.round(v/S.out*100)||'<1'}\u00a0%</small></span><b>${money(r2(v))} ›</b></button>`).join('')}${cats.length>cut.length?`<button type="button" id="irAll"><span>Ещё ${cats.length-cut.length}</span><b>›</b></button>`:''}</div></div>`:''}`;
+  box.querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>{const p=b.dataset.rp;Object.assign(i,{p,all:0,cat:null});renderInfo();$('infoBox').querySelector(`[data-rp="${p}"]`)?.focus({preventScroll:true})});
+  box.querySelectorAll('[data-ib]').forEach(b=>b.onclick=()=>{box.querySelectorAll('[data-ib]').forEach(x=>x.setAttribute('aria-pressed',x===b));const x=B[+b.dataset.ib];$('ibarT').textContent=`${x.t}: ${money(r2(x.v))}`});
+  box.querySelectorAll('button[data-ic]').forEach(b=>b.onclick=()=>{i.cat=b.dataset.ic;renderInfo();$('infoSheet').querySelector('.zsheet-panel').scrollTop=0;$('infoT').focus({preventScroll:true})});
+  if($('irAll'))$('irAll').onclick=()=>{i.all=1;renderInfo()};
+  for(const [id,k] of [['irF','from'],['irT','to']])if($(id))$(id).onchange=()=>{if(isoOk($(id).value)){i[k]=$(id).value;renderInfo();$(id)?.focus({preventScroll:true})}};
+}
 /* Итоги: Расходы | Доходы | Брокер | Командировка | Сравнение */
 /* each label whole on one line (#statSeg: a button as wide as its word) */
 const SV=[['out','Расходы'],['in','Доходы'],['trip','Командировка'],['broker','Брокер'],['cmp','Сравнение']];
@@ -6192,7 +6441,9 @@ function renderCompare(){
   if(!B){$('cmp').innerHTML=`<div class="empty"><p>${state.items.some(i=>typeof i.date==='string')?'Нужен ещё один месяц с записями для сравнения.':'Записей пока нет.'}</p></div>`;return}
   $('cmpA').innerHTML=opt(keys,A);$('cmpB').innerHTML=opt(others,B);$('cmpAv').textContent=mFull(A);$('cmpBv').textContent=mFull(B);
   $('cmpA').onchange=e=>{state.cmpA=e.target.value;render()};$('cmpB').onchange=e=>{state.cmpB=e.target.value;render()};
-  const a=monthStats(A), b=monthStats(B);
+  /* the month going on: by his tap both are taken up to today's day — equal stretches */
+  const mid=(A===cur||B===cur)&&now.getDate()<new Date(now.getFullYear(),now.getMonth()+1,0).getDate(), eqTo=mid&&state.cmpEq?now.getDate():0;
+  const a=monthStats(A,eqTo), b=monthStats(B,eqTo);
   /* a sum may go on a second line only between its digit groups (<wbr>; a narrow phone, see CSS) — never inside one */
   /* whole roubles here (owner, 04.12.2026): the table is for a glance, kopecks only widen the columns */
   const m0=n=>{const v=Math.round(r2(n));return (v<0?'−':'')+fmt0.format(Math.abs(v)).replace(/[\u00a0\u202f]/g,'<wbr>$&')};
@@ -6211,7 +6462,7 @@ function renderCompare(){
     return l.map((c,i)=>{const n=String(CAT[c]?.name||'Другое'),cls='sub'+(n.split(/\s+/).some(w=>w.length>11)?' long-label':'');return row(esc(n),ma[c]||0,mb[c]||0,null,cls).replace('<div',i<4?'<div':'<div hidden')}).join('')+(l.length>4?`<button type="button" class="cmp-more">Ещё ${l.length-4} ›</button>`:'')};
   if(!a.any&&!b.any){$('cmp').innerHTML='<div class="empty"><p>Записей за эти месяцы пока нет.</p></div>';return}
   /* the month going on against a whole one: less spent is not yet a saving (audit 23.12.2026) */
-  const dn=now.getDate(), dm=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(), going=(A===cur||B===cur)&&dn<dm?`<p class="cmp-note">${esc(mFull(cur).split(' ')[0])} ещё идёт: прошло ${dn} ${plural(dn,'день','дня','дней')} из ${dm}</p>`:'';
+  const dn=now.getDate(), dm=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(), going=(A===cur||B===cur)&&dn<dm?`<p class="cmp-note">${esc(mFull(cur).split(' ')[0])} ещё идёт: прошло ${dn} ${plural(dn,'день','дня','дней')} из ${dm}${eqTo?'. Оба месяца — с 1 по '+dn+' число':''}<button type="button" class="linkbtn" id="cmpEq" aria-pressed="${!!eqTo}">${eqTo?'Показать месяцы целиком':dn>1?'Сравнить с 1 по '+dn+' число':'Сравнить первый день'}</button></p>`:'';
   $('cmp').innerHTML=going+`<div class="cmp"><div class="cmp-head"><span>Категория</span><span>${esc(cap(hd(A)))}</span><span>${esc(cap(hd(B)))}</span><span>Разница</span></div>
     ${row('Траты в&nbsp;лимит',a.lim,b.lim,'out','t')}${cats(a.limBy,b.limBy)}
     ${Math.abs(sumOf(a.sepBy))>=0.005||Math.abs(sumOf(b.sepBy))>=0.005?row(esc(apart),sumOf(a.sepBy),sumOf(b.sepBy),'save','t')+cats(a.sepBy,b.sepBy):''}
@@ -6219,6 +6470,7 @@ function renderCompare(){
     ${state.settings.showBroker!==false||Math.abs(a.broker)>=0.005||Math.abs(b.broker)>=0.005?row('На брокер',a.broker,b.broker,'save','t'):''}
 
     ${a.trip||b.trip?row('Командировка',a.trip,b.trip,'save','t'):''}</div>`;
+  if($('cmpEq'))$('cmpEq').onclick=()=>{state.cmpEq=!state.cmpEq;render();$('cmpEq')?.focus({preventScroll:true})};
   $('cmp').querySelectorAll('.cmp-more').forEach(m=>m.onclick=()=>{let r=m.previousElementSibling,f=null;while(r?.hidden){r.hidden=false;f=r;r=r.previousElementSibling}
     if(f){f.tabIndex=-1;f.focus({preventScroll:true})}m.remove()});
 }
@@ -7003,7 +7255,7 @@ document.addEventListener('click',e=>{const b=e.target.closest?.('button,[role="
 function dlgOpen(){
   const bk=$('bkModal'), da=$('debtAddModal'), oa=$('oweAddModal'), de=document.querySelector('.wmodal[data-debt-editor]'), xm=document.querySelector('#moneyActs .wmodal'), ie=document.querySelector('.wmodal[data-item-edit]');
   const w=document.querySelector('#wallets .wmodal:last-child')||document.querySelector('#wallets .wmodal'), zf=document.querySelector('#zakatForm .wmodal'), dp=document.querySelector('#debtList .wmodal:not([data-debt-editor])'), op=document.querySelector('#oweList .wmodal:not([data-debt-editor])'), tw=document.querySelector('#tripWinHost .wmodal');
-  return [w&&{k:state.recon?'recon':state.accEd?'accEd':state.accSet&&!state.editing?'accSet':'w',el:w},dp&&dp.getClientRects().length&&{k:'debt:'+state.openDebt,el:dp},op&&op.getClientRects().length&&{k:'owe:'+state.openOwe,el:op},de&&{k:'debtEdit',el:de},tw&&tw.getClientRects().length&&{k:'trip:'+state.editing,el:tw},!$('zakatSheet').hidden&&{k:'zakat',el:$('zakatSheet')},!$('yearSheet').hidden&&{k:'year',el:$('yearSheet')},zf&&{k:'zform',el:zf},!$('sheet').hidden&&{k:'sheet',el:$('sheet')},!da.hidden&&{k:'debtAdd',el:da},!oa.hidden&&{k:'oweAdd',el:oa},!bk.hidden&&{k:'bk',el:bk},xm&&{k:'xfer',el:xm},ie&&{k:'itemEdit',el:ie},!$('pwModal').hidden&&{k:'pw',el:$('pwModal')}].filter(Boolean);
+  return [w&&{k:state.recon?'recon':state.accEd?'accEd':state.accSet&&!state.editing?'accSet':'w',el:w},dp&&dp.getClientRects().length&&{k:'debt:'+state.openDebt,el:dp},op&&op.getClientRects().length&&{k:'owe:'+state.openOwe,el:op},de&&{k:'debtEdit',el:de},tw&&tw.getClientRects().length&&{k:'trip:'+state.editing,el:tw},!$('zakatSheet').hidden&&{k:'zakat',el:$('zakatSheet')},!$('yearSheet').hidden&&{k:'year',el:$('yearSheet')},!$('infoSheet').hidden&&{k:'info',el:$('infoSheet')},zf&&{k:'zform',el:zf},!$('sheet').hidden&&{k:'sheet',el:$('sheet')},!da.hidden&&{k:'debtAdd',el:da},!oa.hidden&&{k:'oweAdd',el:oa},!bk.hidden&&{k:'bk',el:bk},xm&&{k:'xfer',el:xm},ie&&{k:'itemEdit',el:ie},!$('pwModal').hidden&&{k:'pw',el:$('pwModal')}].filter(Boolean);
 }
 /* the same button drawn again (the page redraws its lists): found by its id or its data-… */
 const refind=o=>{if(!o||o.isConnected)return o;if(o.id)return $(o.id);const a=[...o.attributes].find(x=>x.name.startsWith('data-'));
@@ -7040,7 +7292,7 @@ function closeOweAddModal(){const m=$('oweAddModal');if(m.hidden)return;modalOut
 document.addEventListener('keydown',e=>{
   const top=dlgOpen().pop();if(!top)return;
   if(e.key==='Escape'){e.preventDefault();
-    if(top.k==='pw')pwClose(null);else if(top.k==='bk')closeBk();else if(top.k==='debtAdd')closeDebtAddModal();else if(top.k==='oweAdd')closeOweAddModal();else if(top.k==='xfer')modalOut(top.el,()=>{state.xferOpen=false;render()});else if(top.k==='sheet')closeSheet();else if(top.k==='year')closeYear();else if(top.k==='zakat'){if(state.zView)zGo(null);else closeZakat()}else if(top.k==='itemEdit')closeItemEditor();else if(top.k==='accEd'){state.accEd=null;accDraw()}else if(top.k==='accSet'){accOut(()=>{state.accSet=null;state.accEd=null;accDraw()})}else modalOut(top.el,()=>{state.editing=null;state.recon=null;if(top.k.startsWith('debt:')){state.openDebt=null;state.openDebtItem=null}if(top.k.startsWith('owe:'))state.openOwe=null;render()});
+    if(top.k==='pw')pwClose(null);else if(top.k==='bk')closeBk();else if(top.k==='debtAdd')closeDebtAddModal();else if(top.k==='oweAdd')closeOweAddModal();else if(top.k==='xfer')modalOut(top.el,()=>{state.xferOpen=false;render()});else if(top.k==='sheet')closeSheet();else if(top.k==='year')closeYear();else if(top.k==='info')infoBack();else if(top.k==='zakat'){if(state.zView)zGo(null);else closeZakat()}else if(top.k==='itemEdit')closeItemEditor();else if(top.k==='accEd'){state.accEd=null;accDraw()}else if(top.k==='accSet'){accOut(()=>{state.accSet=null;state.accEd=null;accDraw()})}else modalOut(top.el,()=>{state.editing=null;state.recon=null;if(top.k.startsWith('debt:')){state.openDebt=null;state.openDebtItem=null}if(top.k.startsWith('owe:'))state.openOwe=null;render()});
     return}
   if(e.key!=='Tab')return;
   /* the trip report comes up with the message of «Командировка закончилась»: its «Отменить» is in the round too (the message lies outside
@@ -7360,7 +7612,7 @@ $('scroller').addEventListener('touchstart',()=>{tabTouch=true},{passive:true});
 const viewGone=()=>{clearTimeout(viewTimer);const o=viewOut;viewOut=null;if(!o)return;o.classList.remove('view-out');for(const k of ['top','left','width','clip-path'])o.style.removeProperty(k);if(o.hidden)o.style.display='none'};
 /* a tab's button: the tab opens where it was left; pressed again on the open tab, the page rolls up to its top (at the top already — the tab is opened anew, as before) */
 const tabTap=t=>{const sc=$('scroller');if(t===state.tab&&sc.scrollTop>1){held=0;sc.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return}setTab(t,true)};
-function setTab(t,keep){const sc=$('scroller'),from=state.tab,ov=from!==t?$(TABS.find(x=>x[0]===from)?.[2]):null,r0=ov&&ov.getBoundingClientRect();tabY[from]=state.find!==null&&from==='history'?findY:sc.scrollTop;viewGone();if(t!==state.tab&&$('toast').querySelector('[data-u]'))toastOff();if(!$('sheet').hidden)closeSheet();if(!$('zakatSheet').hidden)closeZakat();if(!$('yearSheet').hidden)closeYear();if(t==='ledger'){state.y=now.getFullYear();state.m=now.getMonth()}if(t!==state.tab)state.tripI=null;findOff();state.tab=t;state.editing=null;state.editItem=null;state.accSet=null;state.accEd=null;toTop=true;
+function setTab(t,keep){const sc=$('scroller'),from=state.tab,ov=from!==t?$(TABS.find(x=>x[0]===from)?.[2]):null,r0=ov&&ov.getBoundingClientRect();tabY[from]=state.find!==null&&from==='history'?findY:sc.scrollTop;viewGone();if(t!==state.tab&&$('toast').querySelector('[data-u]'))toastOff();if(!$('sheet').hidden)closeSheet();if(!$('zakatSheet').hidden)closeZakat();if(!$('yearSheet').hidden)closeYear();if(!$('infoSheet').hidden)closeInfo();if(t==='ledger'){state.y=now.getFullYear();state.m=now.getMonth()}if(t!==state.tab)state.tripI=null;findOff();state.tab=t;state.editing=null;state.editItem=null;state.accSet=null;state.accEd=null;toTop=true;
   $('debtAddModal').hidden=true;$('oweAddModal').hidden=true;if(!$('bkModal').hidden){$('bkModal').hidden=true;wipeReset();restoreReset();prevReset();updReset(true);bfReset()}
   /* the transfer and the check of a sum are windows of «Деньги» (oPay opens the transfer and then goes there) */
   if(t!=='money'){state.xferOpen=false;state.recon=null}
@@ -7664,6 +7916,9 @@ function normBackup(d){
     set(a,'icons',o=>Object.fromEntries(Object.entries(obj(o,w)).filter(([k,x])=>(isB(k)||/^a[0-9a-z]{4,16}$/.test(k))&&ICONS.includes(x))));
     return a});
   /* names not to be offered as tiles: what doesn't read is left out */
+  /* «Свободные деньги»: the accounts left out of it; «Вложения»: how much of his own he said is in an account, and since when */
+  set(st,'freeOff',v=>list(v,sw).filter(x=>typeof x==='string'&&x).map(cut));
+  set(st,'inv',v=>Object.fromEntries(Object.entries(obj(v,sw)).filter(([,a])=>a!=null).map(([k,a])=>{const h={...obj(a,sw)}, x={put:big(N(h.put,sw,'неверная сумма вложения'),sw,h.put),at:h.at};tm(x,['at'],sw);if(typeof h.day==='string'&&isoOk(h.day))x.day=h.day;return [k,x]})));
   set(st,'noTile',v=>list(v,sw).filter(x=>typeof x==='string'&&x).map(cut));
   /* the monthly payments: one that doesn't read is left out */
   set(st,'every',v=>list(v,sw).filter(evOk).map(r=>({id:r.id,type:r.type,cat:cut(r.cat),label:cut(String(r.label||'')),note:cut(String(r.note||'')),amount:amt(r.amount,sw),acc:cut(String(r.acc||'')),day:r.day,next:r.next})));
@@ -7980,7 +8235,7 @@ if('serviceWorker' in navigator){
   const changed=x=>x.tagName==='SELECT'?x.selectedIndex!==pick0(x)
     :x.type==='date'?(x.defaultValue?x.value!==x.defaultValue:!!x.value&&x.value!==iso(now))
     :!/^(file|checkbox|radio|hidden)$/.test(x.type)&&x.value.trim()&&x.value!==x.defaultValue;
-  const busy=()=>!$('sheet').hidden||!$('zakatSheet').hidden||!$('yearSheet').hidden||!!document.querySelector('.wmodal:not([hidden])')||!!state.editing||!!state.editItem||!!state.xferOpen
+  const busy=()=>!$('sheet').hidden||!$('zakatSheet').hidden||!$('yearSheet').hidden||!$('infoSheet').hidden||!!document.querySelector('.wmodal:not([hidden])')||!!state.editing||!!state.editItem||!!state.xferOpen
     ||[...document.querySelectorAll('input,textarea,select')].some(changed);
   /* the reload keeps the month, filters and place (viewKeep); a message with «Отменить» or «Показать» stays its time first — the record can still be undone */
   const go=()=>{try{viewKeep()}catch(e){}location.reload()};

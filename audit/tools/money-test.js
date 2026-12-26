@@ -750,6 +750,47 @@ const CROOKED = [
 ];
 const CRGOT = `const num=s=>+String(s).replace(/[^\\d,−-]/g,'').replace('−','-').replace(',','.');return {...(window.__r||{}),items:state.items.length,sber:walletValue('sber'),spent:num($('allOut')._full??$('allOut').textContent),total:num($('moneyTotal').textContent)}`;
 
+// Окно цифр (27.12.2026): «Свободно», «Вложено и прибыль», калькулятор, «За любой срок», «Сравнение» с 1 по N число. На часах 20.11.2026.
+// На счетах 1 октября: Сбер 50 000, Т-Банк 10 000, брокер 100 000, копильник 0. [что проверяем, набор, что ждём, что нажать]
+const FREE = `const f=freeNow();r.free=f&&f.free;r.have=f&&f.have;`, INV = (id, x = '') => `{const v=invOf('${id}');Object.assign(r,{put:v.put,out:v.out,cur:v.cur,gain:v.gain,hand:v.hand,kept:v.kept,pct:v.pct===null?null:Math.round(v.pct*100)/100${x}})}`;
+const RNG = (o, x = '') => `openInfo(${JSON.stringify({ k: 'range', ...o })});await w(60);{const R=rangeOf(state.info),S=rangeStats(R.from,R.to),P=rangeStats(R.pf,R.pt);Object.assign(r,{d:[R.from,R.to,R.pf,R.pt].join(' '),out:S.out,inc:S.inc,pout:P.out${x}})}`;
+const FIG = [
+  // 50 000 + 10 000 = 60 000; брокер и копильник не в счёт
+  ['«Свободно»: только карты и наличные, без накоплений', AS([]), { free: 60000, have: 60000, line: 'Свободно 60 000 ₽ ›' }, FREE + `r.line=nb($('freeOpen').textContent);`],
+  // на руках 28 500 − 13 000 = 15 500 командировочных; Т-Банк 10 000 + 15 500 = 25 500; 75 500 − 15 500 = 60 000
+  ['командировочные вычтены один раз', AS([inc('2026-11-01', 't_allow', 28500, 'tbank', trip), out('2026-11-03', 't_flat', 13000, 'tbank', trip)]), { free: 60000, have: 75500 }, FREE],
+  // 30 000,50 дохода: Сбер 80 000,50, на брокер 3 000,05; «я должен» 7 000 − 2 000 = 5 000; 90 000,50 − 3 000,05 − 5 000 = 82 000,45
+  ['не отложено на брокер и «я должен» вычтены до копейки', { ...AS([inc('2026-11-05', 'salary', 30000.5, 'sber')]), debts: [{ id: 'm1', name: 'А', amount: 7000, returned: 2000, date: '2026-10-01', note: '', mine: true, created: at('2026-10-01') }] }, { free: 82000.45, have: 90000.5 }, FREE],
+  // 31-е число, пропущен октябрь: 31 октября и 30 ноября — два платежа по 700; декабрьский и приостановленный — нет
+  ['повторяющиеся: два за октябрь и ноябрь, следующий месяц и доход не в счёт', AS([], { every: [EV('2026-10-31', { day: 31 }), EV('2026-12-05', { id: 'e2' }), EV('2026-11-25', { id: 'e3', type: 'in', cat: 'salary' })] }), { free: 58600, have: 60000 }, FREE],
+  ['Т-Банк выключен в окне — его 10 000 не свободны; последний счёт выключить нельзя', AS([]), { free: 50000, have: 50000, off: 'cash,tbank' }, `openInfo({k:'free'});await w(60);document.querySelector('[data-fo="tbank"]').click();await w(300);document.querySelector('[data-fo="sber"]').click();await w(300);r.off=freeOff().join();` + FREE],
+  // 100 000 + 10 000 вложено; вписано 113 000 — прибыль 3 000; доход месяца и лимит не тронуты
+  ['вложения: перевёл 10 000, вписал новую сумму — прибыль 3 000, не доход', { ...AS([tr('2026-10-25', 10000, 'sber', 'broker')]) }, { put: 110000, out: 0, cur: 113000, gain: 3000, hand: 0, kept: 3000, pct: 2.73, items: 1 },
+    `setTab('money');document.querySelector('.wrow[data-w="broker"]').click();await w(700);$('wInput').value='113000';$('wForm').requestSubmit();await w(700);$('rcFix').click();await w(500);r.items=state.items.length;` + INV('broker')],
+  // после 113 000 снято 5 000: сейчас 108 000; прибыль 108 000 + 5 000 − 110 000 = 3 000, вся на руках, 2 000 — свои
+  ['снято больше прибыли: сначала прибыль, потом свои', (s => ({ ...s, settings: { ...s.settings, wallets: { ...s.settings.wallets, broker: { amount: 113000, at: at('2026-11-10'), hist: [{ amount: 100000, at: OCT1 }] } } } }))(AS([tr('2026-10-25', 10000, 'sber', 'broker'), tr('2026-11-15', 5000, 'broker', 'sber')])), { put: 110000, out: 5000, cur: 108000, gain: 3000, hand: 3000, kept: 0, pct: 2.73 }, INV('broker')],
+  // зарплата на копильник — свои 20 000; проценты 150,55 — прибыль
+  ['зарплата на накопительный счёт — вложено, проценты — прибыль', AS([inc('2026-11-05', 'salary', 20000, 'piggy'), inc('2026-11-06', 'interest', 150.55, 'piggy')]), { put: 20000, out: 0, cur: 20150.55, gain: 150.55, hand: 0, kept: 150.55, pct: 0.75 }, INV('piggy')],
+  // вписал «вложено 90 000»: 100 000 − 90 000 = 10 000; потом «Отменить»
+  ['«Вложено другое»: 90 000 → прибыль 10 000; сумма счёта та же; «Отменить» возвращает', AS([]), { put: 90000, out: 0, cur: 100000, gain: 10000, hand: 0, kept: 10000, pct: 11.11, undo: 0 },
+    `openInfo({k:'inv',id:'broker'});await w(60);$('invEd').click();$('invPut').value='90 000';$('invForm').requestSubmit();await w(400);` + INV('broker') + `$('toast').querySelector('.undo').click();await w(400);r.undo=invOf('broker').gain;`],
+  // 100 000: +2 000 = 102 000 + 10 000; +2 240 = 114 240 + 10 000 = 124 240; без реинвеста 2 000 + 2 200 = 4 200 на руки, на счёте 120 000
+  ['калькулятор: два месяца по 2 %, добавляя 10 000, с реинвестом и без', AS([]), { a: '124240 120000 0 4240', b: '120000 120000 4200 4200', items: 0 }, `for(const [k,g] of [['a',true],['b',false]]){const x=calcGrow(100000,10000,2,2,g);r[k]=[x.end,x.put,x.hand,x.gain].join(' ')}r.items=state.items.length;`],
+  // 1–20 ноября против 1–20 октября: 25 октября в сравнение не попадает
+  ['месяц против тех же чисел прошлого', AS([out('2026-10-01', 'taxi', 100, 'sber'), out('2026-10-20', 'taxi', 50.5, 'sber'), out('2026-10-25', 'taxi', 999, 'sber'), out('2026-11-20', 'taxi', 300.75, 'sber'), out('2026-11-21', 'taxi', 77, 'sber')]),
+    { d: '2026-11-01 2026-11-20 2026-10-01 2026-10-20', out: 300.75, inc: 0, pout: 150.5, bars: 20, say: true }, RNG({ p: 'month' }) + `r.bars=document.querySelectorAll('[data-ib]').length;r.say=/больше на 150,25 ₽ \\(\\+99,8 %\\)/.test(nb($('infoBox').textContent));`],
+  ['записей раньше нет — сравнения нет, процентов тоже', AS([out('2026-11-10', 'taxi', 300, 'sber')]), { d: '2026-01-01 2026-11-20 2025-01-01 2025-11-20', out: 300, inc: 0, pout: 0, no: true }, RNG({ p: 'year' }) + `r.no=/Сравнить не с чем: записи начинаются с 10 ноября/.test(nb($('infoBox').textContent))&&!/Против/.test($('infoBox').textContent);`],
+  // 16 ноября 2026 — понедельник
+  ['неделя с понедельника; переводы, долги и командировочные мимо', AS([out('2026-11-15', 'taxi', 11, 'sber'), out('2026-11-16', 'taxi', 22, 'sber'), tr('2026-11-17', 5000, 'sber', 'tbank'), rec('2026-11-17', { type: 'debt', dir: 'out', amount: 900, acc: 'sber', label: 'Дал в долг: А' }), out('2026-11-18', 't_flat', 700, 'tbank', trip), inc('2026-11-17', 't_allow', 1000, 'tbank', trip)]), { d: '2026-11-16 2026-11-20 2026-11-09 2026-11-13', out: 22, inc: 0, pout: 0 }, RNG({ p: 'week' })],
+  ['свои даты: 10 дней против 10 дней до них; перепутанные — ошибка словами', AS([out('2026-10-31', 'taxi', 5, 'sber'), out('2026-11-01', 'taxi', 7, 'sber'), out('2026-11-10', 'taxi', 8, 'sber'), out('2026-11-11', 'taxi', 9, 'sber')]), { d: '2026-11-01 2026-11-10 2026-10-22 2026-10-31', out: 15, inc: 0, pout: 5, err: true },
+    RNG({ p: 'own', from: '2026-11-01', to: '2026-11-10' }) + `$('irF').value='2026-11-15';$('irF').onchange();await w(60);r.err=/Первый день — позже последнего/.test($('infoBox').textContent);`],
+  // перерасход идущей командировки — та же трата, что в «Итогах»: месяцы и любой срок обязаны совпасть до копейки
+  ['любой срок сходится с «Итогами за год» и месяцами, с перерасходом командировки', SEED, { yr: true, ms: true, sum: true }, `{const y=yearStats(2026);const S=rangeStats('2026-01-01','2026-12-31');r.yr=S.out===y.out&&S.inc===y.inc;r.ms=y.months.every(m=>{const x=rangeStats(m.k+'-01',m.k+'-31');return x.out===m.out&&x.inc===m.inc});r.sum=r2(rangeBars('2026-01-01','2026-12-31',S.outs).reduce((a,b)=>a+b.v,0))===S.out}`],
+  // октябрь: 100 + 50,50 + 999 = 1 149,50; по 20-е — 150,50, в таблице целые рубли: 151; разница +149
+  ['«Сравнение»: переключатель берёт оба месяца с 1 по 20 число и обратно', AS([out('2026-10-01', 'taxi', 100, 'sber'), out('2026-10-20', 'taxi', 50.5, 'sber'), out('2026-10-25', 'taxi', 999, 'sber'), out('2026-11-20', 'taxi', 300, 'sber')]), { a: false, b: true, c: false, eq: 150.5, all: 1149.5 },
+    `setTab('stats');state.statTab='compare';render();const T=()=>/Траты в лимит300151[+]149/.test(nb($('cmp').textContent).replace(/\\u00ad/g,''));r.a=T();$('cmpEq').click();r.b=T();$('cmpEq').click();r.c=T();r.eq=monthStats('2026-10',20).lim;r.all=monthStats('2026-10').lim;`],
+  ['настройки окна целы в копии и после её загрузки', AS([], { freeOff: ['cash', 'tbank'], inv: { broker: { put: 90000, at: at('2026-11-10'), day: '2026-11-10' } } }), { free: 50000, have: 50000, gain: 10000 }, `await w(100);` + PICK(FILE1({})) + `await w(650);$('restoreBtn').click();await w(500);` + FREE + `r.gain=invOf('broker').gain;`]
+];
 const BLOCKS = [
   ['Закят и долги', ZAKAT, ZGOT, name => `state.tab='debts';state.editing='de-d1';render();const f=document.querySelector('form[data-deform]');f.elements.who.value=${JSON.stringify(name)};f.requestSubmit();return 1`],
   ['Кривой файл и копейки при сверке', CROOKED, CRGOT, LIMACT],
@@ -772,7 +813,8 @@ const BLOCKS = [
   ['Свой лимит у категории', CATMAX, CMGOT, LIMACT],
   ['С каких доходов откладывать', FROMS, FROMGOT, LIMACT],
   ['Код на вход и пароль на копию', GUARD, UPDGOT, LIMACT],
-  ['Один счёт и своя плитка', QUICK, QGOT, LIMACT]
+  ['Один счёт и своя плитка', QUICK, QGOT, LIMACT],
+  ['Окно цифр', FIG, UPDGOT, LIMACT]
 ];
 const BASE = 'Суммы', KEYB = 'Клавиатуры', TWICE = 'Двойное нажатие на шагах новой записи';
 const want = g => !ONLY || g.toLowerCase().includes(ONLY);
