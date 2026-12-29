@@ -2370,7 +2370,7 @@ const Guard=(()=>{
       <p class="hint" id="hint" hidden></p>
       <div class="extras"><span class="datepick"><button type="button" class="chipbtn" id="dateBtn" tabindex="-1" aria-hidden="true">Сегодня</button><input id="date" type="date" aria-label="Дата записи: Сегодня"></span></div>
       <p class="err" role="alert" id="formErr" hidden></p>
-      <button class="submit" id="submitBtn" type="submit">Добавить расход</button>
+      <button class="submit" id="submitBtn" type="submit">Далее <span aria-hidden="true">→</span></button>
     </form>
   </section>
 
@@ -6722,7 +6722,7 @@ function renderChips(){
   $('sOwn').setAttribute('aria-pressed',s==='own');$('sTrip').setAttribute('aria-pressed',s==='trip');
   $('sOwn').parentElement.hidden=t==='in'||!on;$('sOwn').parentElement.parentElement.classList.toggle('one',t==='in'||!on);
   segCap($('tOut').parentElement);segCap($('sOwn').parentElement);
-  const sb=$('submitBtn');sb.textContent=(t==='in'?'Добавить доход':'Добавить расход')+(s==='trip'?' в командировке':'');sb.classList.toggle('in',t==='in');
+  $('submitBtn').classList.toggle('in',t==='in');
   $('amount').placeholder=s==='trip'&&t==='in'&&tripAllowIn()||'0';
   $('hint').hidden=s!=='trip'||t!=='in';
   $('hint').textContent=t==='in'?`Командировочные считаются отдельно и не входят в личные доходы.`:'';
