@@ -7432,7 +7432,7 @@ const FILE_ERR='Не получилось сохранить файл. Попр�
    Upgrade when the warning on «Учёт» (from 60 %) comes up: move the records to IndexedDB */
 const memPct=()=>Math.round((store?.size||0)/2.5e6*100);
 /* where the records live (seen without opening anything), the CSV button with its month, and a reminder on «Учёт»
-   when 10+ records have had no backup for a week. Both say where to keep the copy: iCloud Drive outlives the phone */
+   when 10+ records have had no backup for a week. */
 function renderDataBox(){
   /* «Октябрь», «2026 год»: the month on screen and its year; the screen reader hears the whole of it */
   {const m=monthLbl();$('exportBtn').textContent=m.charAt(0).toUpperCase()+m.slice(1).split(' ')[0];$('exportBtn').setAttribute('aria-label','Скачать таблицу за '+m);
@@ -7444,9 +7444,8 @@ function renderDataBox(){
   $('bkLast').textContent=lb?dShort.format(new Date(lb)).replace('.',''):'копии нет';$('bkLast').className=!lb||Date.now()-lb>7*864e5?'old':'';
   const mp=memPct();
   $('storeNote').innerHTML=`<span>Записи хранятся только на этом телефоне.</span><span>${lb?'Последняя копия: '+esc(dayText(iso(new Date(lb)))):'Копию вы ещё не скачивали'}</span><span>Память для записей занята ${mp<1?'меньше чем на 1':'на '+mp} %</span>`;
-  /* the reminder is one short line on «Учёт»: the way to keep the copy is spelled out in «Данные и копия» */
   return (mp>=60?`<div class="alert"><span>Память для записей занята на ${mp} % — когда она кончится, новые записи не сохранятся</span><button class="primary" id="memGo">Скачать копию</button></div>`:'')
-    +(state.items.length>=10&&!(Date.now()-lb<7*864e5)?`<div class="alert"><span>${lb?'Резервной копии не было больше недели':'Резервной копии ещё нет'} — сохраните её в iCloud Drive</span><button class="primary" id="bkGo">Скачать</button></div>`:'');
+    +(state.items.length>=10&&!(Date.now()-lb<7*864e5)?`<div class="alert"><span>${lb?'Обновите резервную копию':'Создайте резервную копию'}</span><button class="primary" id="bkGo">Скачать</button></div>`:'');
 }
 $('backupBtn').onclick=async()=>{
   /* the saved data didn't read (or its text waits aside) and nothing else is here: an empty file would pass for a real copy (and count as one) — the damaged text is offered instead */
