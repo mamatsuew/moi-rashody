@@ -4254,8 +4254,8 @@ function renderBudget(spent,out){
     /* how far the month's spending has gone (owner, 13.11.2026 — nine steps): nothing spent in the limit yet, then by the share spent —
        from 25 %, 50 %, 65 %, 80 %, 90 %; the limit spent to the kopeck, then over it */
     const q=p*100, st=left<0?'over':spent<0.01?'start':left<0.01?'zero':q>=90?'last':q>=80?'slow':q>=65?'past':q>=50?'half':q>=25?'calm':'ok';
-    card.dataset.st=st;lbl.textContent={start:'Бюджет доступен',ok:'Можно потратить',calm:'Тратите спокойно',half:'Половина позади',past:'Больше половины позади',
-      slow:'Пора притормозить',last:'Осталось совсем немного',zero:'Лимит исчерпан',over:'Превышение лимита'}[st];
+    card.dataset.st=st;
+    lbl.textContent=left<0?'Превышение лимита':left===0?'Лимит исчерпан':'Осталось из лимита';
     big.textContent=big._full=(left<0?'−':'')+money(Math.abs(left));msg.textContent=st==='over'?'':pd;
     meter.hidden=false;meter.firstElementChild.style.width=Math.min(100,p*100)+'%';meter.setAttribute('aria-valuenow',Math.min(100,pc));meter.setAttribute('aria-valuetext',`потрачено ${money(spent)} из ${money(budget)}`);
     lo.textContent='из '+money(budget)+(def?' · изменить':'');if(def)lo.removeAttribute('aria-label');else lo.setAttribute('aria-label','Лимит '+money(budget)+' — изменить');
