@@ -7631,9 +7631,20 @@ function normBackup(d){
   const tm=(o,ks,w)=>ks.forEach(k=>set(o,k,v=>fut(N(v,w,'неверное время'),w)));
   const day=(v,w)=>isoOk(v)?v:no(w,'неверная дата',v);
   const amt=(v,w)=>r2(big(N(v,w,'неверная сумма'),w,v));
+  // Старые файлы без id допустимы. У одинаковых по сумме операций могут быть разные id.
+  const itemIds=new Set(), debtIds=new Set();
+  const checkId=(v,ids,w)=>{
+    if(v==null||v==='')return;
+    if(!['string','number'].includes(typeof v)||!String(v).trim()||String(v).length>300)no(w,'неверный идентификатор');
+    const key=String(v);
+    if(ids.has(key))no(w,'повторяется идентификатор',key);
+    ids.add(key);
+  };
   const items=d.items.map((x,n)=>{const w=`записи № ${n+1}`, i={...obj(x,w)};
+    checkId(i.id,itemIds,w);
     i.date=day(i.date,w);if(i.date>soon)no(w,'дата в будущем',i.date);i.amount=amt(i.amount,w);T(i,['type','cat','acc','from','to','label','note','dir','scope','debt'],w);tm(i,['created'],w);if(i.ev!=null&&!(typeof i.ev==='string'&&EV_ID.test(i.ev)))delete i.ev;delete i.id;return i});
   const debts=(d.debts==null?[]:list(d.debts,'списка долгов')).map((x,n)=>{const w=`долга № ${n+1}`, o={...obj(x,w)};
+    checkId(o.id,debtIds,w);
     if(typeof o.name!=='string'||!o.name.trim()) no(w,'нет имени');o.name=cut(o.name);
     o.amount=amt(o.amount,w);set(o,'returned',v=>amt(v,w));set(o,'forgiven',v=>amt(v,w));
     if(o.date==='') delete o.date;set(o,'date',v=>day(v,w));if(o.date>soon)no(w,'дата в будущем',o.date);if(o.due==='')delete o.due;set(o,'due',v=>day(v,w));T(o,['note','id'],w);tm(o,['created','closedAt'],w);return o});
@@ -7694,7 +7705,7 @@ function normBackup(d){
   let n=0;const id=()=>'r'+(n++).toString(36)+Math.random().toString(36).slice(2,7);
   /* debts get new ids — the zakat years that remember doubtful debts follow them. No prototype: a link named «__proto__» or «constructor»
      is a link the file has or not, like any other — not a part of every object */
-  const dmap=Object.create(null);for(const x of debts){const nid=id();if(x.id)dmap[x.id]=nid;x.id=nid}
+  const dmap=Object.create(null);for(const x of debts){const nid=id();if(x.id!=null&&x.id!=='')dmap[x.id]=nid;x.id=nid}
   /* records too: the zakat a return brought stays linked to it (a link to a record not in the file is dropped) */
   const imap=Object.create(null), iids=d.items.map(x=>{const nid=id();if(x.id!=null)imap[x.id]=nid;return nid});
   const zk=st.zakat;if(zk) st.zakat={...zk,years:(zk.years||[]).map(y=>({...y,ids:(y.ids||[]).map(i=>dmap[i]||i)})),extra:(zk.extra||[]).map(x=>({...x,...(x.debt?{debt:dmap[x.debt]||x.debt}:{}),...(x.rec?{rec:imap[x.rec]}:{})}))};
