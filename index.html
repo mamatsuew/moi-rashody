@@ -6066,22 +6066,50 @@ const findNorm=s=>String(s??'').toLowerCase().replace(/ё/g,'е').replace(/\s+/g
 function findSum(w){const m=w.match(/^(\d+)(?:[.,](\d{0,2}))?₽?$/);return m&&(v=>{const [r,k]=Math.abs(+v||0).toFixed(2).split('.');return r===String(+m[1])&&k.startsWith(m[2]||'')})}
 const findText=i=>{const t=typeOf(i);
   return t==='debt'?[labelOf(i)||'Долг',i.note,recDebt(i)?.note]:t==='tr'?['Перевод',i.note,...({broker:[CAT.broker.name,wName(i.to),ACC_SHORT[i.to]],piggy:[CAT.invest.name,wName(i.to),ACC_SHORT[i.to]]}[i.to]||[])]:[nameOf(i),catOf(i.cat).name,i.note,isTrip(i)?'командировка':'',i._ptn]};
-function findRows(q){
-  const words=findNorm(q).split(' ').filter(w=>w&&w!=='₽');if(!words.length) return null;
-  const tests=words.map(w=>[w,findSum(w)]), days={};
-  for(const i of state.items) if(typeof i.date==='string'&&!zeroEnd(i)) (days[i.date]??=[]).push(i);
-  return Object.keys(days).sort().reverse().flatMap(d=>rgRuns(days[d].sort(byNewest)).filter(row=>{
-    const recs=Array.isArray(row)?row:[row], hay=findNorm(recs.flatMap(findText).filter(Boolean).join(' · '));
-    /* сумма строки и каждой записи в ней */
-    const sums=[...recs.map(i=>+i.amount||0),...(recs.length>1?[r2(sum(recs))]:[]),...recs.filter(i=>i._pt).map(i=>r2((+i.amount||0)+(+i._pt.amount||0)))];
-    return tests.every(([w,f])=>hay.includes(w)||!!f&&sums.some(f))}));
+// Keep normalized text only while typing. renderList invalidates it on every
+// redraw (including external writes, changes to categories and debt notes).
+let searchIndex=null;
+function indexRows(){
+  const days=new Map(), index=[];
+  for(const i of state.items)if(typeof i.date==='string'&&!zeroEnd(i)){
+    if(!days.has(i.date))days.set(i.date,[]);
+    days.get(i.date).push(i);
+  }
+  for(const d of [...days.keys()].sort().reverse()){
+    for(const row of rgRuns(days.get(d).sort(byNewest))){
+      const text=Array.isArray(row)?row.flatMap(findText):findText(row);
+      index.push({row,hay:findNorm(text.filter(Boolean).join(' · '))});
+    }
+  }
+  return index;
+}
+function findRows(q,reuse=false){
+  const words=findNorm(q).split(' ').filter(w=>w&&w!=='₽');if(!words.length)return null;
+  const tests=words.map(w=>[w,findSum(w)]), found=[];
+  const index=reuse?(searchIndex??=indexRows()):indexRows();
+  for(const entry of index){
+    const {row,hay}=entry;
+    const matches=([w,f])=>{
+      if(hay.includes(w))return true;
+      if(!f)return false;
+      if(!entry.sums){
+        const recs=Array.isArray(row)?row:[row];
+        entry.sums=recs.map(i=>+i.amount||0);
+        if(recs.length>1)entry.sums.push(r2(sum(recs)));
+        for(const i of recs)if(i._pt)entry.sums.push(r2((+i.amount||0)+(+i._pt.amount||0)));
+      }
+      return entry.sums.some(f);
+    };
+    if(tests.every(matches))found.push(row);
+  }
+  return found;
 }
 /* найденное: по месяцам, в каждой строке — дата. Сумм по дням нет: это не все записи дня */
 function drawFind(){
   const q=state.find||'', box=$('findList'), say=t=>{box.innerHTML=`<div class="empty" tabindex="-1"><p>${t}</p></div>`};
   $('findClear').hidden=!q;
   if(!state.ready) return say('Загружаю записи…');
-  const rows=findRows(q);
+  const rows=findRows(q,true);
   if(!rows) return say('Ищет по всем месяцам: название, категория, комментарий, сумма.');
   if(!rows.length) return say('Ничего не найдено.');
   const months=new Map();
@@ -6095,7 +6123,7 @@ function drawFind(){
 }
 let findY=0;
 function findOpen(){if(state.find!==null)return;fresh();findY=$('scroller').scrollTop;state.find='';state.findN=100;state.actItem=null;$('findQ').value='';toTop=true;render();$('scroller').scrollTop=0}
-function findOff(){if(state.find===null)return false;state.find=null;state.actItem=null;$('findQ').value='';return true}
+function findOff(){if(state.find===null)return false;searchIndex=null;state.find=null;state.actItem=null;$('findQ').value='';return true}
 $('findOpen').onclick=()=>{findOpen();$('findQ').focus({preventScroll:true})};
 $('findClose').onclick=()=>{fresh();findOff();$('findQ').blur();render();$('scroller').scrollTop=findY;held=findY};
 $('findClear').onclick=()=>{$('findQ').value='';state.find='';state.findN=100;state.actItem=null;drawFind();$('findQ').focus({preventScroll:true})};
@@ -6113,6 +6141,7 @@ function renderMonthViews(items){
   if(state.tab==='history')renderList(items);else historyWindow.stop();
 }
 function renderList(items){
+  searchIndex=null;
   const list=$('list'), af=state.accFilter||null, sf=state.scopeFilter||'';histItems=items;
   /* made once, then only marked: its capsule (.sv-cap) glides from button to button (segCap) */
   const sfx=$('scopeFilter');if(!sfx.querySelector('[data-sf]'))sfx.innerHTML='<span class="sv-cap" aria-hidden="true"></span>'+SF.map(([v,n])=>`<button type="button" data-sf="${v}">${n}</button>`).join('');
