@@ -713,6 +713,12 @@ const GUARD = [
 ];
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// MONEY_SHARD=1/4 … 4/4 distributes independent scenarios. The shared seed
+// assertions run in every profile, touch tests only in the first one.
+const [part,parts]=(process.env.MONEY_SHARD||'1/1').split('/').map(Number);
+if(!Number.isInteger(parts)||!Number.isInteger(part)||part<1||part>parts)throw Error('MONEY_SHARD: 1/4 … 4/4');
+let scenario=0;
+const selected=()=>scenario++%parts===part-1;
 const PROFILE = fs.mkdtempSync(path.join(os.tmpdir(), 'moi-rashody-money-test-'));
 const srv = http.createServer((q, s) => { if (q.url === '/') { s.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); s.end(PAGE); } else { s.writeHead(404); s.end(); } }).listen(0, '127.0.0.1');
 const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${PROFILE}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', 'about:blank'], { stdio: 'ignore' });
@@ -726,7 +732,9 @@ const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--
   await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
   let id = 0; const pend = new Map();
   ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { const { ok, no } = pend.get(m.id); pend.delete(m.id); m.error ? no(new Error(m.error.message)) : ok(m.result); } };
-  const send = (method, params = {}) => new Promise((ok, no) => { const i = ++id; pend.set(i, { ok, no }); ws.send(JSON.stringify({ id: i, method, params })); });
+  const send = (method, params = {}) => new Promise((ok, no) => { const i = ++id;
+    const timer=setTimeout(()=>{pend.delete(i);no(Error('Таймаут Chrome: '+method))},60000);
+    pend.set(i, {ok:v=>{clearTimeout(timer);ok(v)},no:e=>{clearTimeout(timer);no(e)}}); ws.send(JSON.stringify({ id: i, method, params })); });
   const ev = async expr => { const r = await send('Runtime.evaluate', { expression: `(async()=>{${expr}})()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
   const errs = []; ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.method === 'Runtime.exceptionThrown') errs.push(m.params.exceptionDetails.exception?.description);
     // render() catches a part that fails to draw and only logs it: that counts as an error too
@@ -747,6 +755,7 @@ const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--
   // each case: its own records, the page opened on them, an action through the real screen if it has one, then the figures
   const block = async (title, cases, got, act) => { console.log(`\n${title}:`);
     for (const [what, seed, exp, a] of cases) {
+      if(!selected())continue;
       await ev(`localStorage.clear();localStorage.setItem('expenses-v1',${JSON.stringify(JSON.stringify(seed))});return 1`);
       await open();
       if (a) { await ev(act(a)); await sleep(800); }
@@ -757,11 +766,12 @@ const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--
   const say = (ok, what, got, want) => { if (!ok) bad.push(what); console.log(`${ok ? 'верно ' : 'НЕ ТАК'}  ${what}${ok ? '' : `\n         получили ${JSON.stringify(got)}, ждали ${JSON.stringify(want)}`}`); };
   const checks=Object.entries({...require('./integrity.js'),...require('./repeat.js'),...require('./debt-dates.js'),...require('./cents.js'),...require('./rounding.js'),...require('./regression-stage3.js')});
   for(const [name,check] of checks){
+    if(!selected())continue;
     await ev(`localStorage.clear();return 1`);await open();
     const pass=await ev(`return await Object.values({${check}})[0]()`);
     say(pass,name,pass,true);
   }
-  if(process.env.INTEGRITY_ONLY){ws.close();if(bad.length||errs.length)process.exitCode=1;return}
+  if(process.env.INTEGRITY_ONLY){if(errs.length)console.error(errs.join('\n'));ws.close();if(bad.length||errs.length)process.exitCode=1;return}
   await block('Округление в сравнении месяцев', [
     ['440,50 ₽ округляются до 441 ₽ при любом порядке записей', { ...SEED, items: [
       inc('2026-10-10', 'salary', 100.12, 'sber'),
@@ -792,6 +802,11 @@ const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--
   await block('С каких доходов откладывать', FROMS, FROMGOT, LIMACT);
   await block('Код на вход и пароль на копию', GUARD, UPDGOT, LIMACT);
   await block('Один счёт и своя плитка', QUICK, QGOT, LIMACT);
+  if(part>1){
+    if(errs.length)console.error(errs.join('\n'));
+    if(bad.length||errs.length)process.exitCode=1;
+    ws.close();return;
+  }
   // the keyboards come only under a finger: the page opens again as on a phone
   console.log('\nКлавиатуры:');
   await send('Emulation.setDeviceMetricsOverride', { width: 440, height: 956, deviceScaleFactor: 3, mobile: true });
@@ -833,7 +848,8 @@ const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--
   await tap('«Добавить» дважды: плитка одна', '#tileForm .submit', ['', 3, 1]);
   const cases = ZAKAT.length + ACCOUNTS.length + TRIPS.length + ZPAY.length + GETS.length + LEFTS.length + SETS.length + SECTS.length + FIRST.length + LIMITS.length + UPDS.length + MOVES.length + DUES.length + EVERY.length + YEARS.length + ZSOONS.length + VEILS.length + CATMAX.length + FROMS.length + GUARD.length + QUICK.length, total = Object.keys(EXPECT).length + checks.length + cases + KEYS.length + 2 + 7;
   if (errs.length) console.log('Ошибки на странице:\n' + errs.join('\n'));
-  console.log(bad.length ? `\nНе сошлось: ${bad.length} из ${total}` : errs.length ? '\nСуммы сошлись, но на странице ошибки'
+  if(parts>1)console.log('Часть '+part+'/'+parts+', ошибок: '+(bad.length+errs.length));
+  else console.log(bad.length ? `\nНе сошлось: ${bad.length} из ${total}` : errs.length ? '\nСуммы сошлись, но на странице ошибки'
     : `\nВсё сошлось (целостность: ${checks.length}, сумм: ${Object.keys(EXPECT).length}, случаев закята и долгов: ${ZAKAT.length}, счетов и переводов: ${ACCOUNTS.length}, отчётов командировки: ${TRIPS.length}, оплаты и пересчёта закята: ${ZPAY.length}, «+ Получено»: ${GETS.length}, остатка командировки: ${LEFTS.length}, настроек счетов: ${SETS.length}, разделов: ${SECTS.length}, первого запуска: ${FIRST.length}, лимита по месяцам: ${LIMITS.length}, копии перед обновлением: ${UPDS.length}, файла со старого адреса: ${MOVES.length}, срока возврата долга: ${DUES.length}, повторяющихся платежей: ${EVERY.length}, года и таблиц: ${YEARS.length}, срока закята заранее и «Не знаю дату»: ${ZSOONS.length}, скрытых сумм и выбора лимита: ${VEILS.length}, кода и пароля: ${GUARD.length}, своего лимита у категории: ${CATMAX.length}, с каких доходов откладывать: ${FROMS.length}, проверок клавиатур: ${KEYS.length + 2}, одного счёта и своей плитки: ${QUICK.length}, двойных нажатий на новой записи: 6)`);
   if (bad.length || errs.length) process.exitCode = 1;
   ws.close();
