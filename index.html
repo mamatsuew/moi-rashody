@@ -5656,10 +5656,19 @@ function closeItemEditor(){
 /* the window closed with its record gone (another open copy): the focus left on the page goes to the title over the tab's list, as after a delete */
 const listFocus=()=>{if(document.activeElement!==document.body)return;const v=$(TABS.find(t=>t[0]===state.tab)?.[2]);
   [...(v?.querySelectorAll('[tabindex="-1"]')||[])].find(x=>x.getClientRects().length)?.focus({preventScroll:true})};
+// A stable listener also handles rows inserted while scrolling. Delete confirmation
+// and edit forms keep their own per-button state.
+function recordClick(e){
+  const b=e.target.closest('[data-act],[data-open]');
+  if(!b||!e.currentTarget.contains(b))return;
+  fresh();
+  if(b.hasAttribute('data-open')){state.editItem=b.dataset.open;render();return}
+  const id=b.dataset.act;
+  state.actItem=state.actItem===id?null:id;
+  render();inView(onScreen(`[data-act="${CSS.escape(id)}"]`)?.closest('.item'));
+}
 function bindEdits(root){
-  /* the row's «Изменить / Удалить» or its form open in place: the row stays where it was, scrolled only as far as they need */
-  root.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{fresh();const id=b.dataset.act;state.actItem=state.actItem===id?null:id;render();inView(onScreen(`[data-act="${CSS.escape(id)}"]`)?.closest('.item'))});
-  root.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{fresh();state.editItem=b.dataset.open;render()});
+  root.addEventListener('click',recordClick);
   root.querySelectorAll('form[data-edit]').forEach(f=>{
     const cat=f.elements.cat, lbl=f.querySelector('[data-lbl]');
     if(cat&&!cat.disabled)f.elements.date.addEventListener('change',()=>{
@@ -6013,7 +6022,7 @@ const historyWindow=(()=>{
         if(isIntersecting){
           if(el.firstChild)continue;
           el.style.height='';el.innerHTML=rowsHtml(rows);live.add(id);
-          bindEdits(el);rgBind(el);armDeletes(el,delItem,'Запись удалена',delAsk);
+          rgBind(el);armDeletes(el,delItem,'Запись удалена',delAsk);
         }else if(el.firstChild&&r.height&&!el.contains(document.activeElement)){
           heights.set(id,r.height);el.style.height=r.height+'px';el.replaceChildren();live.delete(id);
         }
