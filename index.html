@@ -6605,7 +6605,7 @@ function renderDebts(){
   list.querySelectorAll('[data-forgive]').forEach(b=>b.onclick=async()=>{
     const d=state.debts.find(x=>x.id===b.dataset.forgive), left=debtLeft(d);
     const zn=zDoubtYears(d.id);
-    if(!b.dataset.armed){b.dataset.armed=Date.now();b.textContent=`Точно простить ${money(left)}?`+(zn?` Закят с долга ${money(r2(left*ZAKAT_RATE*zn))} останется к оплате`:'');b.style.color='var(--bad)';say(b.textContent);setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Простить → садака';b.style.color=''}},4000);return}
+    if(!b.dataset.armed){b.dataset.armed=Date.now();b.textContent=`Точно простить ${money(left)}?`+(zn?` Закят с долга ${money(zDebtX(d,left).amount)} останется к оплате`:'');b.style.color='var(--bad)';say(b.textContent);setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Простить → садака';b.style.color=''}},4000);return}
     /* a quick double tap is not a confirmation */
     if(Date.now()-b.dataset.armed<600) return;
     const day=today();{const w=returnDateError(d,day);if(w)return toast(w)}

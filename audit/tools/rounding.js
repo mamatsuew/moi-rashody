@@ -1,5 +1,18 @@
 // Проверки в изолированных страницах money-test.js.
 module.exports = {
+  async 'прощение остатка показывает ту же копейку закята, что и запись'(){
+    const d={id:'d',amount:66.74,returned:33.37,date:'2025-01-01',name:'Тест',doubtful:true};
+    const item={id:'r',amount:33.37,type:'debt',debt:d.id,dir:'back',acc:'sber',date:'2026-10-10',created:1};
+    const zakat={years:[{due:'2026-01-01',amount:0,ids:[d.id]}],extra:[{date:item.date,amount:0.83,rec:item.id,debt:d.id,n:1}]};
+    await store.replaceAll({items:[item],debts:[d],settings:{zakat}});
+    setTab('debts');state.openDebt='тест';render();
+    const b=document.querySelector('[data-forgive="d"]');
+    await b.onclick();const label=b.textContent;
+    b.dataset.armed=Date.now()-1000;await b.onclick();
+    const added=zset().extra[1]?.amount;
+    if(added!==0.84||!label.includes(money(added)))throw Error([label,added]);
+    return sum(zset().extra)===1.67;
+  },
   async 'брокер после сверки округляет общий процент, удаление и отмена обратимы'() {
     const items=['a','b'].map((id,j)=>({id,type:'in',cat:'salary',acc:'sber',date:'2026-10-10',amount:100.05,created:10+j}));
     await store.replaceAll({items,settings:{brokerPct:10}});
