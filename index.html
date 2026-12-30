@@ -5074,14 +5074,15 @@ function zDip(z,M){
 // ex is a private copy. A linked return accrues this year at most once.
 function zAddReturns(y,ys,ex,y0){
     const d=y.due, inY=(q,id)=>(q?.ids||[]).includes(id);
-    let da=0, dn=0;
+    const before=centsSum(ex), changed=new Set();let dn=0;
     for(const id of y.ids||[]){const g=state.debts.find(q=>q.id===id), m=ys.filter(q=>inY(q,id)).length, was=inY(y0,id);if(!g||was&&ex.some(q=>q.debt===id&&!q.rec))continue;
       for(const r of debtRecs(g)){const back=typeOf(r)==='debt'?r.dir==='back':typeOf(r)==='out'&&catOf(r.cat).id==='sadaqa'&&/^прощён долг: /.test(r.note||'');
         if(!back||typeof r.date!=='string'||!(r.date>d)||!(+r.amount>0))continue;
         const k=zxOf(r,{extra:ex}), x=k>=0?ex[k]:null, n=x?zxN(x):0;if(n>m||was&&x)continue;
-        const a=zxPart(id,+r.amount,n+1,{extra:ex},x), lb=`за ${n+1} ${plural(n+1,'год','года','лет')}`, nm=`Закят с долга: ${g.name.trim()} — ${lb}`;da+=a-(x?+x.amount||0:0);dn++;
-        if(x)ex[k]={...x,amount:a,n:n+1,rec:r.id,label:n?zxLabel(x).replace(/за \d+ \S+$/,lb):nm};else ex.push({date:r.date,amount:a,label:nm,debt:id,rec:r.id,n:1})}}
-    return {da:r2(da),dn};
+        const lb=`за ${n+1} ${plural(n+1,'год','года','лет')}`, nm=`Закят с долга: ${g.name.trim()} — ${lb}`;changed.add(id);dn++;
+        if(x)ex[k]={...x,n:n+1,rec:r.id,label:n?zxLabel(x).replace(/за \d+ \S+$/,lb):nm};else ex.push({date:r.date,amount:0,label:nm,debt:id,rec:r.id,n:1})}}
+    if(dn)zxSpread(ex,changed);
+    return {da:(centsSum(ex)-before)/100,dn};
 }
 function zRoll(M){
   const z0=zset(), T=iso(now);
@@ -5116,16 +5117,29 @@ function zHistory(z){
 }
 /* lunar years a debt was marked doubtful on the zakat date: its zakat for those years is paid when the money comes back */
 const zDoubtYears=(id,z=zset())=>(z.years||[]).filter(y=>(y.ids||[]).includes(id)).length;
-/* the zakat a return of v brings for n years, to the kopeck over all the returns of that debt: its lines add up to the debt's whole
-   zakat rounded once, not each part rounded by itself (100,10 ₽ back as 33,37 + 33,37 + 33,36 gave 3 × 0,83 = 2,49 ₽, not 2,50).
-   Counted in whole kopecks × years (zakat is a 40th of that, half a kopeck up): a line with its record — the record's sum × its
-   years; an older line without one — what it says. skip: the line counted anew (its record is being fixed) */
-const kopOf=v=>Math.round((+v||0)*100), ZQ=Math.round(1/ZAKAT_RATE);
-const zxPart=(id,v,n,z,skip)=>{let u=kopOf(v)*n, had=0;
-  for(const x of z.extra||[]){if(x===skip||!id||x.debt!==id)continue;const r=x.rec&&state.items.find(i=>i.id===x.rec);u+=r?kopOf(r.amount)*zxN(x):kopOf(x.amount)*ZQ;had+=kopOf(x.amount)}
-  return Math.max(0,Math.floor((u+ZQ/2)/ZQ)-had)/100};
-/* rec: the record that brought the money back (or the садака it was forgiven into) — the zakat follows it when it is fixed in Записи */
-const zDebtX=(d,v,rec,z=zset())=>{const n=zDoubtYears(d.id,z);return n>0&&v>0?{date:iso(now),amount:zxPart(d.id,v,n,z),label:`Закят с долга: ${d.name.trim()} — за ${n} ${plural(n,'год','года','лет')}`,debt:d.id,rec,n}:null};
+/* Zakat is 1/40 of the debt's returned kopecks × years. Assign the difference of
+   successive rounded totals to each line. Keep older unlinked charges as entered. */
+const ZQ=Math.round(1/ZAKAT_RATE), zxKp=u=>Math.floor((u+ZQ/2)/ZQ);
+const zxPart=(prev,next)=>(zxKp(next)-zxKp(prev))/100;
+function zxSpread(extra,ids,changed){
+  const totals=new Map(), records=new Map(state.items.map(i=>[i.id,i]));
+  if(changed)records.set(changed.id,changed);
+  for(const [k,x] of extra.entries()){
+    if(!x.debt||!ids.has(x.debt)||!x.rec)continue;
+    const r=records.get(x.rec), n=zxN(x);if(!r||!(n>0))continue;
+    const prev=totals.get(x.debt)||0, next=prev+kp(r.amount)*n;
+    totals.set(x.debt,next);
+    extra[k]={...x,amount:zxPart(prev,next)};
+  }
+}
+/* Preview the new last line without changing the saved array. */
+function zDebtX(d,v,rec,z=zset()){
+  const n=zDoubtYears(d.id,z);if(!(n>0&&v>0))return null;
+  const x={date:iso(now),label:`Закят с долга: ${d.name.trim()} — за ${n} ${plural(n,'год','года','лет')}`,debt:d.id,rec,n};
+  const id=rec||Symbol(), extra=[...(z.extra||[]),{...x,rec:id}];
+  zxSpread(extra,new Set([d.id]),{id,amount:v});
+  return {...x,amount:extra[extra.length-1].amount};
+}
 function zDebtBack(o,d,v,rec){
   const z=o.settings().zakat||{}, x=zDebtX(d,v,rec,z);if(!x) return null;
   o.patchSettings({zakat:{...z,extra:[...(z.extra||[]),x]}});
@@ -5140,8 +5154,9 @@ const zxOf=(i,z=zset())=>{const e=z.extra||[], k=e.findIndex(x=>x.rec&&x.rec===i
 /* a return fixed in Записи to sum v (0 — deleted): the zakat it brought goes or follows the new sum — never counted twice
    when the money comes back again. The new zakat settings, or null */
 const zxFix=(i,v,date)=>{const z=zset(), k=zxOf(i,z);if(k<0) return null;const e=[...z.extra], x=e[k];
-  if(v>0) e[k]={...x,amount:zxPart(x.debt,v,zxN(x),z,x),date:date||x.date,rec:i.id};else e.splice(k,1);
-  return {z:{...z,extra:e},x,amount:v>0?e[k].amount:0}};
+  if(v>0)e[k]={...x,date:date||x.date,rec:i.id};else e.splice(k,1);
+  zxSpread(e,new Set([x.debt]),{id:i.id,amount:v});
+  return {z:{...z,extra:e},x,k,removed:(centsSum(z.extra)-centsSum(e))/100,amount:v>0?e[k].amount:0}};
 /* what brought that zakat, for the toast: a return, or the садака the debt was forgiven into */
 const zxWhat=i=>typeOf(i)==='out'?'с прощённого долга':'с этого возврата';
 /* the toast's note when what is owed in zakat moved */
@@ -5399,13 +5414,15 @@ function bindZakat(z,M){
        itself — the debt is not doubtful any more (it is in the year in whole; below nisab the year charges nothing), or its return
        is now dated on or before the due date (it is in the year as money). Such a line loses one year — only while it has more
        years than the debt's other doubtful years explain, so a second recount never takes another one */
-    const inY=(q,id)=>(q?.ids||[]).includes(id);let dx=0;
+    const inY=(q,id)=>(q?.ids||[]).includes(id), reduced=new Set();
     const ex=(z.extra||[]).flatMap(x=>{const n=zxN(x), r=x.rec&&state.items.find(i=>i.id===x.rec), R=r?.date||x.date;
       if(!x.debt||!(n>0)||!inY(y0,x.debt)||inY(y,x.debt)&&R>d||n<=ys.filter(q=>inY(q,x.debt)).length) return [x];
-      const a=n>1?(r?r2((+r.amount||0)*ZAKAT_RATE*(n-1)):r2((+x.amount||0)*(n-1)/n)):0;dx+=(+x.amount||0)-a;
-      return a>0?[{...x,amount:a,n:n-1,label:zxLabel(x).replace(/за \d+ \S+$/,`за ${n-1} ${plural(n-1,'год','года','лет')}`)}]:[]});
+      reduced.add(x.debt);
+      const a=r?x.amount:Math.round(kp(x.amount)*(n-1)/n)/100;
+      return n>1?[{...x,amount:a,n:n-1,label:zxLabel(x).replace(/за \d+ \S+$/,`за ${n-1} ${plural(n-1,'год','года','лет')}`)}]:[]});
     /* the year once more, without them: a line dated before the due date stood in it as zakat still owed */
-    if(dx>=0.005) y=mk(zCalc(d,{...zz,extra:ex},M));
+    if(reduced.size){zxSpread(ex,reduced);y=mk(zCalc(d,{...zz,extra:ex},M))}
+    const dx=(centsSum(z.extra||[])-centsSum(ex))/100;
     /* and the other way round: a debt this year now holds as doubtful, and a return after the due date has no «закят с долга» for
        it. Either the year did not hold the debt as doubtful before (marked doubtful after the due date, or the year was below
        nisab) — that money stood in it as a sure debt; or it did, and the return has no line at all (it was dated before the due
@@ -5415,7 +5432,7 @@ function bindZakat(z,M){
        the year already held is left alone when it has lines of older versions (no record link: which return they stand for is
        not known). The next recount finds the line and adds nothing */
     const {da,dn}=zAddReturns(y,ys,ex,y0);
-    const nz={...z,years:[...ys,y],...(dx>=0.005||dn?{extra:ex}:{})};
+    const nz={...z,years:[...ys,y],...(reduced.size||dn?{extra:ex}:{})};
     const xn=(dx>=0.005?` Закят с долга станет меньше на ${money(dx)}: ${y.below?'за этот год закята нет':'эти деньги теперь входят в сумму года'}.`:'')+(da>=0.005?` Закят с долга станет больше на ${money(da)}: с того, что вернули после этого срока.`:'');
     let nb;if(dip&&last){nb=null;for(let D=dip.d;D<=T;D=addDays(D,1)) if(atNisab(zPool(nz,M,D),zNisab(z))){nb=D;break}}
     const nx=nb?(nb!==z.start?`, новый год закята с ${gDate(nb)}${hawlEnd(nb)<=T?` (его срок ${gDate(hawlEnd(nb))} уже прошёл)`:''}`:''):nb===null?', новый год начнётся, когда сумма дойдёт до нисаба':dip?', следующие сроки не пересчитаны':'';
@@ -5864,9 +5881,11 @@ const delItem=async(id,keep)=>{const it=state.items.find(i=>i.id===id), d=it&&re
   const tn=await store.batch(o=>{o.remove(id);endDel(o,it);if(ev)o.patchSettings({every:evList(o.settings()).filter(x=>x.id!==ev.id)});if(dp&&typeof dp==='object')o.updateDebt(d.id,dp);if(zx)o.patchSettings({zakat:zx.z});
     if(pd){o.removeDebt(pd.id,pr.map(i=>i.id));if(pz.length){const z=o.settings().zakat||{};o.patchSettings({zakat:{...z,extra:(z.extra||[]).filter(x=>x.debt!==pd.id)}})}}
     if(tp){tripReopen(o,tp);o.patchSettings({tripReports:repList().filter(r=>Math.abs((+r.at||0)-(it.created||0))>5000)})}if(report)repFix(o,report,it,null,null,pd);return tc?' · итог командировки теперь '+tripCloseFix(o,tc,r2(-tripVal(it))):''});
-  const zn=(zx?` · закят ${zxWhat(it)} (${money(+zx.x.amount||0)}) снят`:'')+(pz.length?` · закят с долга (${money(r2(sum(pz)))}) снят`:'')+zkMoved(zk0);
+  const zn=(zx?` · закят ${zxWhat(it)} (${money(zx.removed)}) снят`:'')+(pz.length?` · закят с долга (${money(r2(sum(pz)))}) снят`:'')+zkMoved(zk0);
   return it?[()=>store.batch(o=>{o.restore(it);endDel(o,it,1);if(ev)evBack(o);if(d0)o.updateDebt(d.id,d0);if(tc0)closeBack(o,tc0);if(tp)tripReopen(o,s0);if(tp||report)o.patchSettings({tripReports:rp0});
-      if(zx){const z=zset();if(zxOf(it,z)<0)o.patchSettings({zakat:{...z,extra:[...(z.extra||[]),zx.x]}})}
+      if(zx){const z=o.settings().zakat;if(z&&zxOf(it,z)<0){
+        const extra=[...(z.extra||[])];extra.splice(zx.k,0,zx.x);
+        zxSpread(extra,new Set([zx.x.debt]),it);o.patchSettings({zakat:{...z,extra}})}}
       if(pd){o.restoreDebt(pd,pr);if(pz.length){const z=o.settings().zakat||{}, e=z.extra||[];o.patchSettings({zakat:{...z,extra:[...e,...pz.filter(x=>!e.some(y=>js(y)===js(x)))]}})}}}),
     'Запись удалена'+(ev?' · больше не повторяется':'')+(dp&&typeof dp==='object'?debtNote({...d,...dp}):'')+(pd?` · долг удалён вместе с записями: ${pd.name} — ${money(+pd.amount||0)}`:'')+zn+tn+(tp?' · командировка снова идёт':'')]:null};
 /* the first tap on «Удалить» of a record: a loan record asks about its debt, a trip record says what happens to the trip */
@@ -5875,8 +5894,8 @@ const delAsk=id=>{const it=state.items.find(i=>i.id===id), d=it&&recDebt(it);if(
   /* an income or a transfer in gone takes its account below zero: said in the question, as the other forms do */
   const ow=it&&overdraw(null,it), on=ow?`${WNAME[ow.id]} станет ${money(ow.after)}. `:'';
   /* a return, or the садака a debt was forgiven into: its debt is named — it grows back (and the zakat it brought goes) */
-  const dp=d?debtPatch(d,it,0):null, dl=dp&&typeof dp==='object'?debtLeft({...d,...dp}):0, zi=dp&&typeof dp==='object'?zxOf(it):-1;
-  const dq=dp&&typeof dp==='object'?(debtLeft(d)>0?`Долг: ${d.name} — станет ${money(dl)}. `:`Долг снова откроется: ${d.name} — ${money(dl)}. `)+(zi>=0?`Закят ${zxWhat(it)} (${money(+zset().extra[zi].amount||0)}) снимется. `:''):'';
+  const dp=d?debtPatch(d,it,0):null, dl=dp&&typeof dp==='object'?debtLeft({...d,...dp}):0, zi=dp&&typeof dp==='object'?zxFix(it,0):null;
+  const dq=dp&&typeof dp==='object'?(debtLeft(d)>0?`Долг: ${d.name} — станет ${money(dl)}. `:`Долг снова откроется: ${d.name} — ${money(dl)}. `)+(zi?`Закят ${zxWhat(it)} (${money(zi.removed)}) снимется. `:''):'';
   const q=tc?`${on}Командировка уже закончилась — её итог станет ${closeTxt(closeAfter(tc,-tripVal(it)))}. Удалить?`
     :tp?on+(L=>Math.abs(L)<0.005?'Командировка снова пойдёт. Удалить?':L>0?`Командировка снова пойдёт: ${money(L)} вернутся в командировочные. Удалить?`:`Командировка снова пойдёт, с перерасходом ${money(-L)}. Удалить?`)(reopenLeft(tp)):on||dq?on+dq+'Удалить?':'';
   /* paid for the partner too: his loan goes with it, its returns and садака named (no balance may show them) — or «Только трату» */
