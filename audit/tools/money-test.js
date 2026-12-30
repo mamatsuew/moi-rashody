@@ -755,7 +755,7 @@ const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--
       say(!miss.length, what, Object.fromEntries(miss.map(k => [k, g[k]])), Object.fromEntries(miss.map(k => [k, exp[k]])));
     } };
   const say = (ok, what, got, want) => { if (!ok) bad.push(what); console.log(`${ok ? 'верно ' : 'НЕ ТАК'}  ${what}${ok ? '' : `\n         получили ${JSON.stringify(got)}, ждали ${JSON.stringify(want)}`}`); };
-  const checks=Object.entries({...require('./integrity.js'),...require('./repeat.js')});
+  const checks=Object.entries({...require('./integrity.js'),...require('./repeat.js'),...require('./debt-dates.js')});
   for(const [name,check] of checks){
     await ev(`localStorage.clear();return 1`);await open();
     const pass=await ev(`return await Object.values({${check}})[0]()`);

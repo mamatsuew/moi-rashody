@@ -5674,8 +5674,7 @@ function bindEdits(root){
       /* paid for the partner too: his loan record and the debt follow the account and the day, else the row in «Записи» falls apart (ptJoin wants both equal) */
       const pd=ptDebt(i), L=pd&&loanRec(pd), lp=pd&&(p.acc!==i.acc||p.date!==i.date)?{acc:p.acc,date:p.date}:null;
       if(pd&&!p.acc&&i.acc) return fail('Выберите счёт: с него же ушли деньги за напарника.');
-      /* a return or the садака dated before the new day of the loan would read as paid back before it was given (owner to confirm) */
-      if(pd&&p.date>i.date&&debtRecs(pd).some(r=>!isLoan(r)&&r.date<p.date)) return fail('У долга напарника уже есть возврат раньше этой даты — сначала поправьте возврат.');
+      if(lp){const w=loanDateError(pd,p.date);if(w)return fail(w)}
       /* a return's new sum or day: the «закят с долга» it brought follows */
       const zx=d&&!isLoan(i)&&(Math.abs(p.amount-(+i.amount||0))>=0.005||p.date!==i.date)?zxFix(i,p.amount,p.date):null;
       /* a personal record turned «Командировка», saved after the last trip ended but dated before that day: it goes to that trip (pastTrip),
@@ -6368,6 +6367,10 @@ const recDebt=i=>{if(typeOf(i)!=='debt')return typeOf(i)==='out'&&i.debt?state.d
   return isLoan(i)?c.find(d=>loanRec(d)===i)||null:c.length===1?c[0]:null};
 /* what the debt becomes when its record changes to sum v (0 — deleted) and date; a text — why it can't */
 function debtPatch(d,i,v,date){
+  if(date&&date!==i.date){
+    const w=isLoan(i)?loanDateError(d,date):returnDateError(d,date);
+    if(w)return w;
+  }
   const back=(+d.returned||0)+(+d.forgiven||0), closed=x=>x>0.005?0:(d.closedAt||Date.now());
   if(isLoan(i)) return v<back-0.005?backWhy(d):{amount:v,date:date||d.date,closedAt:closed(v-back)};
   /* the садака it was forgiven into: how much is forgiven follows */
@@ -6437,6 +6440,14 @@ const dueSync=x=>x.closest('.duef').classList.toggle('set',!!x.value);
 const dueWatch=(x,er)=>{const f=x.closest('.duef');['input','change'].forEach(t=>x.addEventListener(t,()=>{dueSync(x);if(DUE_ERRS.includes(er.textContent))er.hidden=true}));
   f.querySelector('.duef-x').onclick=e=>{e.preventDefault();x.value='';x.dispatchEvent(new Event('input',{bubbles:true}))}};
 const DUE_ERRS=['Срок возврата раньше, чем день долга.','Проверьте год в сроке возврата.'], dueBad=(due,date)=>!due?'':!isoOk(due)||early(due)?DUE_ERRS[1]:due<date?DUE_ERRS[0]:'';
+/* The due day limits the loan, never a late payment. Unchanged dates on old records stay editable. */
+const returnDateError=(d,date)=>d.date&&date<d.date?'Нельзя вернуть или простить долг до дня долга.':'';
+function loanDateError(d,date,due=d.due){
+  if(date===d.date&&due===(d.due||''))return '';
+  const w=dueBad(due,date);
+  if(w)return w;
+  return date!==d.date&&debtRecs(d).some(r=>!isLoan(r)&&r.date<date)?'Уже есть возврат или прощение долга раньше этой даты.':'';
+}
 /* «Отменить» of one return, payment or forgiving (as gBack's for a person's loans): its record (rid; «Мне простили» has none)
    and the zakat it brought go, the debt is as it was before (d) */
 const debtUndo=(d,rid)=>{const was={returned:+d.returned||0,forgiven:+d.forgiven||0,closedAt:d.closedAt||0};
@@ -6542,7 +6553,9 @@ function renderDebts(){
   const zkNote=(zk,full)=>zk&&zakOn()?(full?` · закят с долга за ${zk.n} ${plural(zk.n,'год','года','лет')}: ${money(zk.amount)}`:` · закят с этой суммы: ${money(zk.amount)}`):'';
   /* the list is drawn again and the next loan's buttons come up under the finger: the second tap of a double tap is let go of (fresh) */
   list.querySelectorAll('[data-full]').forEach(b=>b.onclick=async()=>{
-    const day=today(), d=state.debts.find(x=>x.id===b.dataset.full), acc=retAccOf(d);b.disabled=true;fresh();
+    const day=today(), d=state.debts.find(x=>x.id===b.dataset.full), acc=retAccOf(d);
+    {const w=returnDateError(d,day);if(w)return toast(w)}
+    b.disabled=true;fresh();
     try{const left=debtLeft(d);let rid;const zk=await store.batch(o=>{rid=o.add(backRec(d,left,day));o.updateDebt(d.id,{returned:r2((+d.amount||0)-(+d.forgiven||0)),closedAt:Date.now()});return zDebtBack(o,d,left,rid)});toast(`${d.name} — вернули ${money(left)} ${toAcc(acc)}, долг закрыт`+zkNote(zk,true),debtUndo(d,rid))}catch(e){b.disabled=false;toast(saveErr(e))}
   });
   /* forgiving a debt: the rest becomes садака. No account is touched — the money already left when it was lent. */
@@ -6552,7 +6565,8 @@ function renderDebts(){
     if(!b.dataset.armed){b.dataset.armed=Date.now();b.textContent=`Точно простить ${money(left)}?`+(zn?` Закят с долга ${money(r2(left*ZAKAT_RATE*zn))} останется к оплате`:'');b.style.color='var(--bad)';say(b.textContent);setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Простить → садака';b.style.color=''}},4000);return}
     /* a quick double tap is not a confirmation */
     if(Date.now()-b.dataset.armed<600) return;
-    const day=today();b.disabled=true;fresh();
+    const day=today();{const w=returnDateError(d,day);if(w)return toast(w)}
+    b.disabled=true;fresh();
     try{
       let rid;const zk=await store.batch(o=>{const r=rid=o.add({type:'out',amount:Math.round(left*100)/100,cat:'sadaqa',acc:'',date:day,note:'прощён долг: '+d.name,debt:d.id,created:Date.now()});
         o.updateDebt(d.id,{forgiven:r2((+d.forgiven||0)+left),closedAt:Date.now()});return zDebtBack(o,d,left,r)});
@@ -6570,6 +6584,7 @@ function renderDebts(){
     f.querySelector('[data-cancel]').onclick=()=>{fresh();state.editing=null;render()};
     f.onsubmit=async e=>{e.preventDefault();
       const day=today(), d=state.debts.find(x=>x.id===f.dataset.part), raw=f.querySelector('input').value, v=raw.trim()?parseNum(raw):0, acc=retAccOf(d);
+      {const w=returnDateError(d,day);if(w)return toast(w)}
       if(!(v>0)){toast(isNaN(v)?NUM_ERR:'Введите сумму больше нуля');return}
       /* more than is left: only what is left is recorded — and the toast says that sum */
       const take=r2(Math.min(v,debtLeft(d))), ret=r2((+d.returned||0)+take), patch={returned:ret}, rest=debtLeft({...d,...patch});
@@ -6583,8 +6598,13 @@ function renderDebts(){
   const gOf=k=>groups.find(g=>g.k===k);
   const gBack=async(g,v)=>{
     const day=today(), acc=gAcc(g), nm=gName(g), t=Date.now(), was=g.list.map(d=>[d.id,{returned:+d.returned||0,closedAt:d.closedAt||0}]), done=[];let rest=r2(v);
+    /* Check every affected loan before writing any part of the payment. */
+    const parts=[];
+    for(const d of g.list){const take=r2(Math.min(rest,debtLeft(d)));if(!(take>=0.01))break;
+      const w=returnDateError(d,day);if(w){render();return toast(w)}
+      parts.push({d,take});rest=r2(rest-take)}
     const xs=await store.batch(o=>{const xs=[];
-      for(const d of g.list){const take=r2(Math.min(rest,debtLeft(d)));if(!(take>=0.01))break;rest=r2(rest-take);
+      for(const {d,take} of parts){
         const rid=o.add({...backRec(d,take,day),acc,created:t+done.length}), ret=r2((+d.returned||0)+take), shut=debtLeft({...d,returned:ret})<=0;
         o.updateDebt(d.id,{returned:ret,...(shut?{closedAt:t}:{})});done.push({rid,take,shut});const x=zDebtBack(o,d,take,rid);if(x)xs.push(x)}
       return xs});
@@ -6643,6 +6663,7 @@ function renderOwe(){
   list.querySelectorAll('[data-oacc]').forEach(sel=>sel.onchange=()=>state.payAcc[sel.dataset.oacc]=sel.value);
   /* B: a new day drew the list anew in today() — the button on screen now */
   list.querySelectorAll('[data-ofull]').forEach(b=>b.onclick=async()=>{const day=today(), B=refind(b)||b, d=state.debts.find(x=>x.id===b.dataset.ofull), left=debtLeft(d), acc=payAccOf(d);
+    {const w=returnDateError(d,day);if(w)return toast(w)}
     /* more than the account holds: the message says what would be left, a second tap pays anyway */
     if(overStop(B,overdraw(payRec(d,left,day)),toast,B,'отдать всё')){clearTimeout(B._ot);B._ot=setTimeout(()=>{if(B.isConnected)overOff(B,B)},5000);return}
     /* the next debt's «Отдать всё» comes up under the finger */
@@ -6652,12 +6673,14 @@ function renderOwe(){
     if(!b.dataset.armed){b.dataset.armed=Date.now();b.textContent=`Точно простили ${money(left)}?`;say(b.textContent);setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Мне простили'}},4000);return}
     /* a quick double tap is not a confirmation */
     if(Date.now()-b.dataset.armed<600) return;
+    const day=today();{const w=returnDateError(d,day);if(w)return toast(w)}
     b.disabled=true;fresh();try{await store.updateDebt(d.id,{forgiven:r2((+d.forgiven||0)+left),closedAt:Date.now()});toast(`Долг прощён: ${d.name} — ${money(left)}, отдавать не нужно`,debtUndo(d,null))}catch(e){b.disabled=false;toast(saveErr(e))}});
   list.querySelectorAll('[data-opartbtn]').forEach(b=>b.onclick=()=>{fresh();state.editing='o-'+b.dataset.opartbtn;render();const x=list.querySelector('form[data-opart] input');x?.focus({preventScroll:true});inView(x?.closest('.debt'))});
   list.querySelectorAll('form[data-opart]').forEach(f=>{f.querySelector('[data-ocancel]').onclick=()=>{fresh();state.editing=null;render()};
     const sb=f.querySelector('button[type=submit]');overWatch(f,sb);
     /* F: a new day drew the list anew in today() — the form on screen now (its sum is kept, keepTyped) */
     f.onsubmit=async e=>{e.preventDefault();const day=today(), F=refind(f)||f, d=state.debts.find(x=>x.id===f.dataset.opart), raw=f.querySelector('input').value, v=raw.trim()?parseNum(raw):0, acc=payAccOf(d);
+      {const w=returnDateError(d,day);if(w)return toast(w)}
       if(!(v>0)){toast(isNaN(v)?NUM_ERR:'Введите сумму больше нуля');return}
       const take=r2(Math.min(v,debtLeft(d))), ret=r2((+d.returned||0)+take), patch={returned:ret}, rest=debtLeft({...d,...patch});if(rest<=0) patch.closedAt=Date.now();
       if(overStop(F,overdraw(payRec(d,take,day)),toast,F.querySelector('button[type=submit]')||sb,'записать')) return;
@@ -6705,8 +6728,7 @@ function bindDebtEdit(list){
       if(date>iso(now)&&date!==d.date) return bad(FUTURE_ERR);
       if(early(date)&&date!==d.date) return bad(EARLY_ERR);
       if(amount<back-0.005) return bad(backWhy(d));
-      /* a day kept as it was doesn't stop another change (its record's date may have been moved in «Записи») */
-      {const w=due!==due0||date!==d.date?dueBad(due,date||''):'';if(w){bad(w);fieldErr(f.elements.due,err);return}}
+      {const w=loanDateError(d,date,due);if(w){bad(w);fieldErr(DUE_ERRS.includes(w)?f.elements.due:f.elements.date,err);return}}
       const patch={name,amount,date,note,...(due!==due0?{due}:{}),closedAt:amount-back>0.005?0:(d.closedAt||Date.now())};
       const pre=d.mine?'Взял в долг: ':'Дал в долг: ', rec=loanRec(d);
       /* its record takes an account below zero (more lent, less borrowed): said first, a second «Сохранить» keeps it */
