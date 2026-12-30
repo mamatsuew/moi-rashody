@@ -1,5 +1,14 @@
 // Проверки на синтетических данных. Ожидания рассчитаны в целых копейках.
 module.exports={
+  async 'годовой закят с большой суммы округляет половину копейки вверх'(){
+    const day='2026-11-12';
+    state.settings.wallets={sber:{amount:2.20,at:Date.parse('2026-11-01')}};
+    state.debts=[];
+    state.items=Array.from({length:10000},(_,id)=>({id:String(id),type:'in',cat:'salary',date:day,created:Date.parse(day),amount:9999999.99,acc:'sber'}));
+    const y=zCalc(day,{price:100},zModel());
+    if(y.base!==99999999902.20||y.amount!==2499999997.56)throw Error([y.base,y.amount]);
+    return true;
+  },
   async '10 000 расходов совпадают в учёте, категориях, месяце и году'(){
     state.items=Array.from({length:10000},(_,id)=>({id:String(id),type:'out',cat:'taxi',date:'2026-11-12',amount:9999999.99,acc:'sber'}));
     state.debts=[];

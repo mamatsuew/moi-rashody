@@ -5048,7 +5048,7 @@ function zCalc(E,z,M,dueBefore){
   const owed=Math.max(0,due-paid), adv=Math.max(0,paid-due);
   const forNisab=tot+db.rel+db.doubt-owed+adv, base=Math.max(0,tot+db.rel-owed+adv), ok=atNisab(forNisab,nisab);
   return {due:E,nisab,price:+z.price,metal:zMetal(z),cash:r2(tot-broker),broker:r2(broker),rel:db.rel,doubt:db.doubt,ids:ok?db.ids:[],
-    owedPrev:r2(owed),adv:r2(adv),forNisab:r2(forNisab),base:r2(base),amount:ok?r2(base*ZAKAT_RATE):0,below:!ok,approx:E<(M.accFrom||M.from)};
+    owedPrev:r2(owed),adv:r2(adv),forNisab:r2(forNisab),base:r2(base),amount:ok?zAnnual(base):0,below:!ok,approx:E<(M.accFrom||M.from)};
 }
 /* Shafi'i: the money must stay at nisab the whole year. First day in this year it was lower, and when it got back.
    «Ошибка в записях» hides only the drop it was pressed on (dipOk.upTo); older versions kept a plain date — the whole year */
@@ -5120,6 +5120,7 @@ const zDoubtYears=(id,z=zset())=>(z.years||[]).filter(y=>(y.ids||[]).includes(id
 /* Zakat is 1/40 of the debt's returned kopecks × years. Assign the difference of
    successive rounded totals to each line. Keep older unlinked charges as entered. */
 const ZQ=Math.round(1/ZAKAT_RATE), zxKp=u=>Math.floor((u+ZQ/2)/ZQ);
+const zAnnual=base=>zxKp(kp(base))/100;
 const zxPart=(prev,next)=>(zxKp(next)-zxKp(prev))/100;
 function zxSpread(extra,ids,changed){
   const totals=new Map(), records=new Map(state.items.map(i=>[i.id,i]));
@@ -5233,7 +5234,7 @@ function renderZakat(){
          so the choice is to charge the year anyway (the records are wrong) */
       const endV=ended?r2(zPool(z,M,end)):0, endLow=ended&&!atNisab(endV,nisab), fc=endLow?zCalc(end,z,M):null;
       if(dip) html+=`<div class="zwarn"><p><b>${gDate(dip.d)}</b> сумма была ${money(dip.v)} — ниже нисаба. По шафиитскому мазхабу год закята тогда начинается заново${dip.back?`: с ${bothDates(dip.back)}, когда сумма снова дошла до нисаба`:', когда сумма снова дойдёт до нисаба'}.</p>
-        ${endLow?`<p>На дату срока по записям ${money(endV)} — меньше нисаба ${money(nisab)}. Если в записях ошибка, поправьте их или начислите закят за этот год всё равно: ${money(r2(fc.base*ZAKAT_RATE))}.</p>`:''}
+        ${endLow?`<p>На дату срока по записям ${money(endV)} — меньше нисаба ${money(nisab)}. Если в записях ошибка, поправьте их или начислите закят за этот год всё равно: ${money(zAnnual(fc.base))}.</p>`:''}
         <div class="acts">${dip.back?`<button class="primary" id="zRestart" data-d="${esc(dip.back)}">Начать год с ${gDate(dip.back)}</button>`:`<button class="primary" id="zWait" data-d="${esc(dip.d)}">Ждать нисаба</button>`}${endLow?`<button class="linkbtn" id="zForce" data-d="${esc(end)}">Начислить закят за год всё равно</button>`:`<button class="linkbtn" id="zDipOk" data-upto="${esc(dip.back?addDays(dip.back,-1):T)}">Ошибка в записях, оставить</button>`}</div>
         <p class="zs">Проверка идёт по записям приложения и по нынешней цене ${METAL[metal]}.</p></div>`;
     }else{
@@ -5396,7 +5397,7 @@ function bindZakat(z,M){
   /* the records say less than nisab on the due date, he says they are wrong: the year is charged as if at nisab, the next one starts
      on the due date, and the drop that goes on past it is not asked about again while that year runs (only a new one is);
      still below nisab on its own due date — he is asked again, never a silent «закята не было» */
-  if($('zForce')) $('zForce').onclick=e=>{const d=e.currentTarget.dataset.d, c=zCalc(d,z,M), y={...c,amount:r2(c.base*ZAKAT_RATE),below:false,forced:1,ids:M.debtsAt(d).ids,start:z.start,at:Date.now()};
+  if($('zForce')) $('zForce').onclick=e=>{const d=e.currentTarget.dataset.d, c=zCalc(d,z,M), y={...c,amount:zAnnual(c.base),below:false,forced:1,ids:M.debtsAt(d).ids,start:z.start,at:Date.now()};
     const nz={...z,years:[...(z.years||[]).filter(x=>x.due!==d),y],start:d,dipOk:{start:d,upTo:d}};delete nz.wait;
     saveSettings({zakat:nz});toast(`Срок ${gDate(d)}: закят ${money(y.amount)}`,()=>saveSettings({zakat:z}))};
   /* recount a finished year with its own price and metal; two taps, it changes what is owed.
@@ -5408,7 +5409,7 @@ function bindZakat(z,M){
   $('zakatBox').querySelectorAll('[data-zre]').forEach(b=>b.onclick=()=>{const d=b.dataset.zre, ys=(z.years||[]).filter(y=>y.due!==d), y0=(z.years||[]).find(y=>y.due===d), T=iso(now), last=!ys.some(x=>x.due>d);
     const zz={...z,years:ys,...(y0&&y0.price>0?{price:y0.price,metal:y0.metal}:{})};
     const ok=y0?.dipOk||((z.years||[]).some(x=>x.forced&&x.due===y0?.start)?{start:y0.start,upTo:y0.start}:null), dip=y0?.start&&!y0.forced?zDip({...zz,start:y0.start,dipOk:ok},M):null;
-    const mk=c=>({...c,...(y0?.forced?{amount:r2(c.base*ZAKAT_RATE),below:false,forced:1,ids:M.debtsAt(d).ids}:dip?{amount:0,below:true,ids:[]}:{}),...(y0?.dipOk?{dipOk:y0.dipOk}:{}),start:y0?.start,at:Date.now()});
+    const mk=c=>({...c,...(y0?.forced?{amount:zAnnual(c.base),below:false,forced:1,ids:M.debtsAt(d).ids}:dip?{amount:0,below:true,ids:[]}:{}),...(y0?.dipOk?{dipOk:y0.dipOk}:{}),start:y0?.start,at:Date.now()});
     let y=mk(zCalc(d,zz,M));
     /* the «закят с долга» this recount would count twice goes: the debt was doubtful in this year, and now the year takes that money
        itself — the debt is not doubtful any more (it is in the year in whole; below nisab the year charges nothing), or its return
