@@ -7672,6 +7672,31 @@ function normBackup(d){
     set(a,'veil',o=>[...new Set(list(o,w).filter(x=>typeof x==='string'&&(isB(x)||(a.custom||[]).some(c=>c.id===x))))]);
     set(a,'icons',o=>Object.fromEntries(Object.entries(obj(o,w)).filter(([k,x])=>(isB(k)||/^a[0-9a-z]{4,16}$/.test(k))&&ICONS.includes(x))));
     return a});
+  // Проверяем счета из загружаемого файла, включая скрытые, независимо от текущих настроек.
+  const accounts=new Set(BASE_ACCS.map(a=>a.id));
+  for(const a of st.accounts?.custom||[]){
+    if(accounts.has(a.id))no(sw,'повторяется идентификатор счёта',a.id);
+    accounts.add(a.id);
+  }
+  const linked=new Map(debts.filter(d=>d.id).map(d=>[d.id,d]));
+  debts.forEach((d,n)=>{
+    if(kp(d.returned)+kp(d.forgiven)>kp(d.amount))no('долга № '+(n+1),'возвращено и прощено больше суммы долга');
+  });
+  items.forEach((i,n)=>{
+    const w='записи № '+(n+1);
+    if(i.type==null&&!i.from&&!i.to&&!i.dir)i.type='out';
+    if(!['out','in','debt','transfer','tr'].includes(i.type))no(w,'неизвестный тип операции',i.type);
+    if(i.type==='transfer'||i.type==='tr'){
+      if(!accounts.has(i.from)||!accounts.has(i.to)||i.from===i.to)no(w,'для перевода нужны два разных счёта из копии');
+    }
+    if(i.type==='debt'){
+      const dir=i.dir??'out';
+      if(!['out','in','back','pay'].includes(dir))no(w,'неверное направление долга',dir);
+      // «Только долг» сохраняет движения денег, даже если карточка долга удалена.
+      const debt=linked.get(i.debt);
+      if(debt&&!!debt.mine!==(dir==='in'||dir==='pay'))no(w,'направление не совпадает с долгом');
+    }
+  });
   /* names not to be offered as tiles: what doesn't read is left out */
   set(st,'noTile',v=>list(v,sw).filter(x=>typeof x==='string'&&x).map(cut));
   /* the monthly payments: one that doesn't read is left out */
