@@ -1,5 +1,12 @@
 // Проверки в изолированных страницах money-test.js.
 module.exports = {
+  async 'ставка из старой копии сохраняет точность сверх двух знаков'(){
+    const items=[{id:'p',type:'in',amount:10000,date:'2026-10-10',cat:'salary',acc:'sber',created:10}];
+    const settings={brokerPctHist:[{from:0,pct:10.125}]};
+    await store.replaceAll(normBackup({items,settings,debts:[]}));
+    if(brokerOwed()!==1012.50)throw Error(brokerOwed());
+    return state.settings.brokerPctHist[0].pct===10.125;
+  },
   async 'прощение остатка показывает ту же копейку закята, что и запись'(){
     const d={id:'d',amount:66.74,returned:33.37,date:'2025-01-01',name:'Тест',doubtful:true};
     const item={id:'r',amount:33.37,type:'debt',debt:d.id,dir:'back',acc:'sber',date:'2026-10-10',created:1};
