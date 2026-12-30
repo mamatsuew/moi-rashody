@@ -755,6 +755,13 @@ const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--
       say(!miss.length, what, Object.fromEntries(miss.map(k => [k, g[k]])), Object.fromEntries(miss.map(k => [k, exp[k]])));
     } };
   const say = (ok, what, got, want) => { if (!ok) bad.push(what); console.log(`${ok ? 'верно ' : 'НЕ ТАК'}  ${what}${ok ? '' : `\n         получили ${JSON.stringify(got)}, ждали ${JSON.stringify(want)}`}`); };
+  const checks=Object.entries(require('./integrity.js'));
+  for(const [name,check] of checks){
+    await ev(`localStorage.clear();return 1`);await open();
+    const pass=await ev(`return await Object.values({${check}})[0]()`);
+    say(pass,name,pass,true);
+  }
+  if(process.env.INTEGRITY_ONLY){ws.close();if(bad.length||errs.length)process.exitCode=1;return}
   await block('Округление в сравнении месяцев', [
     ['440,50 ₽ округляются до 441 ₽ при любом порядке записей', { ...SEED, items: [
       inc('2026-10-10', 'salary', 100.12, 'sber'),
@@ -824,10 +831,10 @@ const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--
     ${PRESS(['к', 'о', 'т'])};const v=x.value, on=p.classList.contains('on');x.blur();await new Promise(f=>setTimeout(f,600));return {value:v,open:on}`);
   say(typed.value === 'Кот' && typed.open, 'название плитки набирается своей клавиатурой', typed, { value: 'Кот', open: true });
   await tap('«Добавить» дважды: плитка одна', '#tileForm .submit', ['', 3, 1]);
-  const cases = ZAKAT.length + ACCOUNTS.length + TRIPS.length + ZPAY.length + GETS.length + LEFTS.length + SETS.length + SECTS.length + FIRST.length + LIMITS.length + UPDS.length + MOVES.length + DUES.length + EVERY.length + YEARS.length + ZSOONS.length + VEILS.length + CATMAX.length + FROMS.length + GUARD.length + QUICK.length, total = Object.keys(EXPECT).length + cases + KEYS.length + 2 + 7;
+  const cases = ZAKAT.length + ACCOUNTS.length + TRIPS.length + ZPAY.length + GETS.length + LEFTS.length + SETS.length + SECTS.length + FIRST.length + LIMITS.length + UPDS.length + MOVES.length + DUES.length + EVERY.length + YEARS.length + ZSOONS.length + VEILS.length + CATMAX.length + FROMS.length + GUARD.length + QUICK.length, total = Object.keys(EXPECT).length + checks.length + cases + KEYS.length + 2 + 7;
   if (errs.length) console.log('Ошибки на странице:\n' + errs.join('\n'));
   console.log(bad.length ? `\nНе сошлось: ${bad.length} из ${total}` : errs.length ? '\nСуммы сошлись, но на странице ошибки'
-    : `\nВсё сошлось (сумм: ${Object.keys(EXPECT).length}, случаев закята и долгов: ${ZAKAT.length}, счетов и переводов: ${ACCOUNTS.length}, отчётов командировки: ${TRIPS.length}, оплаты и пересчёта закята: ${ZPAY.length}, «+ Получено»: ${GETS.length}, остатка командировки: ${LEFTS.length}, настроек счетов: ${SETS.length}, разделов: ${SECTS.length}, первого запуска: ${FIRST.length}, лимита по месяцам: ${LIMITS.length}, копии перед обновлением: ${UPDS.length}, файла со старого адреса: ${MOVES.length}, срока возврата долга: ${DUES.length}, повторяющихся платежей: ${EVERY.length}, года и таблиц: ${YEARS.length}, срока закята заранее и «Не знаю дату»: ${ZSOONS.length}, скрытых сумм и выбора лимита: ${VEILS.length}, кода и пароля: ${GUARD.length}, своего лимита у категории: ${CATMAX.length}, с каких доходов откладывать: ${FROMS.length}, проверок клавиатур: ${KEYS.length + 2}, одного счёта и своей плитки: ${QUICK.length}, двойных нажатий на новой записи: 6)`);
+    : `\nВсё сошлось (целостность: ${checks.length}, сумм: ${Object.keys(EXPECT).length}, случаев закята и долгов: ${ZAKAT.length}, счетов и переводов: ${ACCOUNTS.length}, отчётов командировки: ${TRIPS.length}, оплаты и пересчёта закята: ${ZPAY.length}, «+ Получено»: ${GETS.length}, остатка командировки: ${LEFTS.length}, настроек счетов: ${SETS.length}, разделов: ${SECTS.length}, первого запуска: ${FIRST.length}, лимита по месяцам: ${LIMITS.length}, копии перед обновлением: ${UPDS.length}, файла со старого адреса: ${MOVES.length}, срока возврата долга: ${DUES.length}, повторяющихся платежей: ${EVERY.length}, года и таблиц: ${YEARS.length}, срока закята заранее и «Не знаю дату»: ${ZSOONS.length}, скрытых сумм и выбора лимита: ${VEILS.length}, кода и пароля: ${GUARD.length}, своего лимита у категории: ${CATMAX.length}, с каких доходов откладывать: ${FROMS.length}, проверок клавиатур: ${KEYS.length + 2}, одного счёта и своей плитки: ${QUICK.length}, двойных нажатий на новой записи: 6)`);
   if (bad.length || errs.length) process.exitCode = 1;
   ws.close();
 })().catch(e => { console.error('ОШИБКА: ' + e.message); process.exitCode = 1; }).finally(async () => {

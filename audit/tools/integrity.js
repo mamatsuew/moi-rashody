@@ -1,0 +1,63 @@
+// Each check runs in a newly opened, seeded page of money-test.js (20.11.2026).
+module.exports = {
+  async 'импорт сохраняет разные операции и отказывает при повторных ID'() {
+    const x={type:'out',amount:700,date:'2026-10-01',id:'1'}, d={id:'a',amount:1,name:'А'};
+    const read=(items,debts=[])=>normBackup({version:1,app:'moi-rashody',items,debts});
+    const rejects=(...args)=>{try{read(...args);return false}catch(e){return typeof e==='string'&&e.includes('№ 2')}};
+    return rejects([x,{...x,id:1}]) && rejects([],[d,d]) &&
+      read([x,{...x,id:'2'}]).items.length===2 && read([{...x,id:null},{...x,id:null}]).items.length===2;
+  },
+  async 'импорт проверяет тип, счета и возвраты, читает старые записи'() {
+    const x={type:'transfer',amount:700,date:'2026-10-01',to:'broker'},d={name:'А',amount:10,returned:9,forgiven:1};
+    const ok=(i,debt=d)=>{try{normBackup({items:[i],debts:[debt],settings:{}});return true}catch(e){if(typeof e!=='string')throw e;return false}};
+    return !ok(x)&&!ok({...x,from:'broker'})&&!ok({...x,from:'missing'})&&!ok({...x,type:'income'})&&
+      !ok({...x,type:'debt',dir:'unknown'})&&!ok({...x,type:'out'},{...d,returned:9.01})&&
+      ok({...x,type:'tr',from:'sber'})&&ok({...x,type:'debt',debt:'deleted'})&&ok({amount:1,date:x.date});
+  },
+  async 'неудачная замена сохраняет и журнал, и прежнюю копию'() {
+    const old=state.items.length;
+    await store.replaceAll({items:state.items.slice(0,1),settings:state.settings});
+    const info=JSON.stringify(store.prevInfo());
+    try{await store.replaceAll({items:[{...state.items[0],note:'a'.repeat(6000000)}]});return false}
+    catch(e){if(e.code!=='quota_exceeded')throw e}
+    if(state.items.length!==1||!store.prevInfo()||JSON.stringify(store.prevInfo())!==info)return false;
+    await store.prevBack();return state.items.length===old;
+  },
+  async 'напоминание о копии снимается только после подтверждения'() {
+    await store.patchSettings({lastBackup:0});
+    HTMLAnchorElement.prototype.click=()=>{};
+    await $('backupBtn').onclick();
+    const b=$('toast').querySelector('button');
+    if(state.settings.lastBackup||!b)return false;
+    b.click();await Promise.resolve();
+    return state.settings.lastBackup>0;
+  },
+  async 'запоздалое событие после 16 сохранений не откатывает импорт'() {
+    const a=localStore(), b=localStore(), item=state.items[0];
+    await a.replaceAll({items:[item]});
+    for(let i=0;i<16;i++)await b.add({...item,amount:i+1});
+    const text=localStorage['expenses-v1'];
+    window.dispatchEvent(new StorageEvent('storage',{key:'expenses-v1'}));
+    return JSON.parse(text).items.length===17&&localStorage['expenses-v1']===text;
+  },
+  async 'поздняя трата относится к октябрю, ноябрь и его отчёт остаются прежними'() {
+    const dates=['2026-10-10','2026-11-10'],at=i=>Date.parse(dates[i]+'T12:00:00+03:00'),st=i=>({amount:0,at:at(i),day:dates[i]});
+    const items=dates.map((date,i)=>({id:'c'+i,type:'in',cat:'trip_left',date,created:at(i),amount:i?100:5000,tripPrev:{tripStart:i?st(0):null,tripEnd:i?at(0):0}}));
+    const tripReports=items.map(x=>({from:x.date.slice(0,8)+'01',to:x.date,at:x.created,cats:[],left:x.amount,allow:x.amount}));
+    await store.replaceAll({items,settings:{tripEnd:at(1),tripStart:st(1),tripReports,brokerPct:10}});
+    state.pend={type:'out',scope:'trip',amount:900,cat:'t_grocery',date:'2026-10-08'};
+    await saveEntry('sber',{note:''});
+    const result=()=>[state.items[0].amount,state.items[1].amount,...repList().map(r=>r.left),brokerOwed()].join();
+    if(result()!=='4100,100,4100,100,420'||state.items[2].pastTrip!==at(0))return false;
+    await $('toast').querySelector('[data-u]').onclick();
+    return state.items.length===2&&result()==='5000,100,5000,100,510';
+  },
+  async 'первый расчёт закята включает уже возвращённый сомнительный долг ровно один раз'() {
+    const dates=['2025-07-01','2026-11-10'];
+    state.settings={wallets:{sber:{amount:200000,at:Date.parse('2025-06-01')}},zakat:{metal:'silver',price:100,start:'2025-08-01',paidFrom:'2025-08-01'}};
+    state.debts=[{id:'d1',doubtful:true,amount:100000,returned:100000,name:'Тест',date:dates[0],created:Date.parse(dates[0])}];
+    state.items=dates.map((date,i)=>({date,id:'r'+i,created:Date.parse(date),amount:100000,type:'debt',debt:'d1',acc:'sber',dir:i?'back':'out'}));
+    const z=zRoll(zModel());state.settings.zakat=z;
+    return zLedger(z).owed===5000&&z.extra.length===1&&z.extra[0].rec==='r1'&&!zRoll(zModel());
+  }
+};
