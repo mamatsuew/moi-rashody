@@ -3229,7 +3229,14 @@ function hideBroken(){const k=store?.broken?.()||[];try{if(k.length)localStorage
 /* the damaged saved text as it was, to get the records out of it by hand */
 /* nothing could be put aside (no room): the damaged text is still the saved data itself */
 async function brokenDl(){const b=store?.broken?.()||[], own=!b.length&&store?.status==='broken', k=own?['expenses-v1']:b, t=k.map(x=>store.brokenText(x)).filter(Boolean).join('\n\n');if(!t){toast('Повреждённых данных нет');return}
-  const r=await saveFile(`moi-rashody-damaged-${iso(new Date())}.txt`,t,'text/plain');if(r){if(own)store.rawSaved();toast(own?'Повреждённые данные сохранены в файл. Проверьте, что он скачался: следующее сохранение запишется поверх них.':'Повреждённые данные сохранены в файл')}else if(r===false)toast(FILE_ERR)}
+  const r=await saveFile(`moi-rashody-damaged-${iso(new Date())}.txt`,t,'text/plain');
+  if(r===false)toast(FILE_ERR);
+  if(!r)return;
+  if(!own){toast('Проверьте, что файл с повреждёнными данными сохранён.');return}
+  toast('Проверьте файл. После подтверждения новые записи смогут заменить повреждённые данные.',null,30000,['Файл сохранён',()=>{
+    if(store.status==='broken'&&store.brokenText('expenses-v1')===t){store.rawSaved();toast('Теперь можно сохранить новые записи')}
+  }]);
+}
 function renderSys(){
   const st=store?.status, b=$('sysAlerts'), al=(t,bt,c='bad')=>`<div class="alert ${c}"><span>${t}</span><div class="sysacts">${bt}</div></div>`;
   /* nothing could be kept aside (st 'broken', no saved copy): the warning can't be hidden — nothing is written over that data anyway */
@@ -7513,7 +7520,7 @@ function renderDataBox(){
   $('bkLast').innerHTML=backupDay?`<span>Копия</span><time datetime="${backupDay}">${esc(backupDate.format(isoToDate(backupDay)))}</time>`:'копии нет';
   $('bkLast').className=!lb||Date.now()-lb>7*864e5?'old':'';
   const mp=memPct();
-  $('storeNote').innerHTML=`<span>Записи хранятся только на этом телефоне.</span><span>${lb?'Последняя копия: '+esc(dayText(iso(new Date(lb)))):'Копию вы ещё не скачивали'}</span><span>Память для записей занята ${mp<1?'меньше чем на 1':'на '+mp} %</span>`;
+  $('storeNote').innerHTML=`<span>Записи хранятся только на этом телефоне.</span><span>${lb?'Последняя копия: '+esc(dayText(iso(new Date(lb)))):'Сохранение копии не подтверждено'}</span><span>Память для записей занята ${mp<1?'меньше чем на 1':'на '+mp} %</span>`;
   return (mp>=60?`<div class="alert"><span>Память для записей занята на ${mp} % — когда она кончится, новые записи не сохранятся</span><button class="primary" id="memGo">Скачать копию</button></div>`:'')
     +(state.items.length>=10&&!(Date.now()-lb<7*864e5)?`<div class="alert"><span>${lb?'Обновите резервную копию':'Создайте резервную копию'}</span><button class="primary" id="bkGo">Скачать</button></div>`:'');
 }
@@ -7521,15 +7528,20 @@ $('backupBtn').onclick=async()=>{
   /* the saved data didn't read (or its text waits aside) and nothing else is here: an empty file would pass for a real copy (and count as one) — the damaged text is offered instead */
   const s=state.settings;if((store?.status==='broken'||store?.broken?.().length)&&!(state.items.length||state.debts.length||Object.keys(s.wallets||{}).length||s.zakat||s.tripStart||s.brokerOwed)){toast('Сохранённые записи повреждены — копия была бы пустой. Скачайте их текст, чтобы ничего не потерять.',null,8000,['Скачать текст',brokenDl]);return}
   /* records keep their ids: the «закят с долга» a return brought stays linked to it after a restore (normBackup gives new ones) */
-  let data=JSON.stringify({app:'moi-rashody',version:1,exported:new Date().toISOString(),items:state.items,debts:state.debts,settings:state.settings},null,1);
+  const at=Date.now(), gen=state.gen;
+  let data=JSON.stringify({app:'moi-rashody',version:1,exported:new Date(at).toISOString(),items:state.items,debts:state.debts,settings:state.settings},null,1);
   /* under the password it is never saved open: not encrypted — not saved */
   const pw=Guard.pass;try{data=await Guard.seal(data)}catch(e){toast('Копию не получилось закрыть паролем — она не сохранена. Попробуйте ещё раз.');return}
   const r=await saveFile(`moi-rashody-backup-${iso(new Date())}${pw?'-s-parolem':''}.json`,data,'application/json');
   if(r===false) toast(FILE_ERR);
   if(!r) return;
-  toast(pw?'Копия сохранена, она с паролем':'Резервная копия сохранена');
-  /* remembered quietly: if the browser can't keep it, the banner above already says so */
-  const at=Date.now();state.settings={...state.settings,lastBackup:at};render();store?.patchSettings({lastBackup:at}).catch(()=>{});
+  // Neither a link click nor completion of the share sheet confirms a file was kept.
+  toast(pw?'Проверьте, что копия с паролем сохранена.':'Проверьте, что файл копии сохранён.',null,30000,['Файл сохранён',async()=>{
+    try{
+      await store.onGen(gen,()=>store.batch(o=>o.patchSettings({lastBackup:Math.max(at,+o.settings().lastBackup||0)})));
+      toast('Дата копии обновлена');
+    }catch(e){toast(e?.code==='gen'?REGEN:saveErr(e))}
+  }]);
 };
 /* start over as on a fresh install: records, debts, account balances, trip and broker sums, zakat — all go; the limit and broker % stay */
 let wipeT;
@@ -7859,7 +7871,7 @@ async function saveTable(from,lbl,name){
   const wn=wName, lim=i=>typeOf(i)!=='out'?'':isTrip(i)||!recInLim(i)?'нет':'да';
   const csv='\ufeffДата;Тип;Раздел;Категория;Счёт;Сумма;В лимит;Комментарий\n'+rows.map(i=>{const t=typeOf(i);return [i.date,t==='in'?'Доход':t==='tr'?'Перевод':t==='debt'?(['back','in','pay'].includes(i.dir)?{back:'Возврат долга',in:'Взято в долг',pay:'Отдан долг'}[i.dir]:'Дано в долг'):isBack(i)?'Возврат':'Расход',t==='tr'?'':isTrip(i)?'Командировка':'Личное',q(t==='tr'?'':nameOf(i)),q(t==='tr'?`${wn(i.from)||'?'} → ${wn(i.to)||'?'}`:wn(i.acc)),vIn(i.amount),lim(i),q(i.note)].join(';')}).join('\n');
   const r=await saveFile(`moi-rashody-${name}.csv`,csv,'text/csv');
-  if(r) toast(`Таблица за ${lbl} сохранена`);else if(r===false) toast(FILE_ERR);
+  if(r) toast(`Проверьте, что таблица за ${lbl} сохранена`);else if(r===false) toast(FILE_ERR);
 }
 const tabReset=()=>{$('tabList').hidden=true;$('tabBtn').setAttribute('aria-expanded',false)};
 $('tabBtn').onclick=()=>{const o=$('tabList').hidden;$('tabList').hidden=!o;$('tabBtn').setAttribute('aria-expanded',o)};
