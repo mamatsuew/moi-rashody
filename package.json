@@ -2,9 +2,14 @@
   "name": "moi-rashody",
   "private": true,
   "scripts": {
+    "check": "node audit/tools/lint.js && node audit/tools/cache-version.js && node --test audit/tools/calculations.test.js",
+    "test:money": "node audit/tools/money-test.js",
+    "test:pwa": "node --test audit/tools/pwa-test.js",
+    "test": "npm run check && npm run test:pwa && npm run test:money",
     "perf": "node audit/tools/performance.js"
   },
   "devDependencies": {
+    "eslint": "10.17.0",
     "playwright-core": "1.66.1"
   }
 }
