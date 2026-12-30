@@ -2875,7 +2875,8 @@ const fmt2=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractio
 /* every stored sum is in whole kopecks; a negative one gets the real minus «−», and −0 is plain 0.
    Half a kopeck always goes up (1,005 → 1,01; −0,995 → −0,99, so «положено − отложено» still adds up): toFixed(6) first takes off
    the float error (1.005*100 = 100.49999999999999) that made a half go down or up at random */
-const r2=n=>Math.round(+(n*100).toFixed(6))/100;
+const cents=n=>Math.round(+(n*100).toFixed(6));
+const r2=n=>cents(n)/100, kp=n=>cents(+n||0);
 const money=n=>{const a=Math.abs(r2(n))||0;return (n<0&&a?'−':'')+(Number.isInteger(a)?fmt0:fmt2).format(a)+'\u00a0₽'};
 /* a big sum in a narrow window (a page zoomed to 200 %) may go on a second line between its digit groups (<wbr>) — never inside one */
 const moneyW=n=>money(n).replace(/[\u00a0\u202f](?=\d)/g,'$&<wbr>');
@@ -2890,7 +2891,14 @@ const pad=n=>String(n).padStart(2,'0');
 const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const sum=a=>a.reduce((s,i)=>s+(+i.amount||0),0);
+/* Storage and UI use rubles. Accumulate in whole kopecks, including signed deltas. */
+const centsSum=(list,value=i=>i.amount)=>list.reduce((s,i)=>s+kp(value(i)),0);
+const sum=(list,value)=>centsSum(list,value)/100;
+function categorySums(list){
+  const m={};
+  for(const i of list){const c=catOf(i.cat).id;m[c]=(m[c]||0)+kp(i.amount)}
+  return Object.fromEntries(Object.entries(m).map(([id,v])=>[id,v/100]));
+}
 const isoToDate=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
 /* a day written as the app writes it (YYYY-MM-DD) that is a real calendar day */
 const isoOk=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&iso(isoToDate(s))===s;
@@ -3715,7 +3723,7 @@ function tripNow(){
    (its «Добавлено на командировку» record counts as any record) */
 function tripOverBy(){
   const t=tripNow();if(!(t.got&&t.left<0))return {};
-  const st=state.settings.tripStart, b0=+st?.amount||0, k=v=>Math.round((+v||0)*100), by={};
+  const st=state.settings.tripStart, b0=+st?.amount||0, k=kp, by={};
   /* a trip opened again with its overspend: that overspend is spent on the day the trip balance was set to it */
   const outs=tripAfter().filter(i=>typeOf(i)==='out'&&typeof i.date==='string').map(i=>[i.date,i.created||0,k(i.amount)]).concat(b0<0?[[anchorDay(st),+st.at||0,k(-b0)]]:[])
     .sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:a[1]-b[1]);
@@ -3787,15 +3795,14 @@ function repPre(){
   return all.filter(i=>(i.created||0)>cut);
 }
 function tripReport(at,left){
-  const st=state.settings.tripStart, pre=repPre(), first=pre.length&&!+state.settings.tripEnd, b0=pre.some(i=>typeOf(i)==='in')?0:+st?.amount||0, after=[...pre,...tripAfter()], outs=after.filter(i=>typeOf(i)==='out'&&!isBack(i)), bk=r2(sum(after.filter(isBack))), by={}, tb=tripOn(), bd=tb?anchorDay({at:tb}):'';
-  for(const i of outs){const c=catOf(i.cat).id;by[c]=r2((by[c]||0)+(+i.amount||0))}
+  const st=state.settings.tripStart, pre=repPre(), first=pre.length&&!+state.settings.tripEnd, b0=pre.some(i=>typeOf(i)==='in')?0:+st?.amount||0, after=[...pre,...tripAfter()], outs=after.filter(i=>typeOf(i)==='out'&&!isBack(i)), bk=r2(sum(after.filter(isBack))), by=categorySums(outs), tb=tripOn(), bd=tb?anchorDay({at:tb}):'';
   /* from the day it began («Командировка началась» — kept as begun), else from the first record of this trip (or the trip money typed for it); to today */
   const ds=after.map(i=>i.date).filter(s=>typeof s==='string'&&s<=iso(now));if(b0>0&&st.at) ds.push(anchorDay(st));
   /* the partner's part of what he paid for both («Заплатил и за напарника»): the loans saved with this trip's records */
   const cs=new Set(outs.map(i=>i.created||0)), pd=state.debts.filter(d=>d.trip&&!d.mine&&cs.has(+d.created||0));
   return {at,from:bd||ds.sort()[0]||iso(now),to:iso(now),...(bd?{begun:bd}:{}),...(first?{pre:1}:{}),allow:r2(sum(after.filter(i=>typeOf(i)==='in'))),start:r2(Math.max(0,b0)),over:r2(Math.max(0,-b0)),
     cats:Object.entries(by).sort((a,b)=>b[1]-a[1]||byRank(a[0],b[0])),left:r2(left),...(bk?{back:bk}:{}),
-    ...(pd.length?{partner:{ids:pd.map(d=>d.id),names:[...new Set(pd.map(d=>d.name.trim()))],amount:r2(sum(pd)),ret:r2(pd.reduce((s,d)=>s+(+d.returned||0),0)),left:r2(pd.reduce((s,d)=>s+debtLeft(d),0))}}:{})};
+    ...(pd.length?{partner:{ids:pd.map(d=>d.id),names:[...new Set(pd.map(d=>d.name.trim()))],amount:r2(sum(pd)),ret:r2(sum(pd,d=>d.returned)),left:r2(sum(pd,debtLeft))}}:{})};
 }
 /* a record of an ended trip saved, changed or deleted after it ended (its result x moves): that trip's report follows in the same write —
    a taken out of it, b put in; what was spent by category, the money that came, the result, the partner's loan dl saved with b, dd deleted with a */
@@ -3846,10 +3853,10 @@ function repLines(r){
   const p=r.partner, ds=p?(p.ids||[]).map(id=>state.debts.find(d=>d.id===id)):[];
   /* the partner's debts as they are now. One deleted on «Долги» since is kept as it was when it went (gone, see repGone) — the others
      still show what came back; it used to freeze the line for all of them. A report whose debt went before that was kept: as that day */
-  const gn=p?.gone||[], pr=p&&((ds.length||gn.length)&&ds.every(Boolean)?{ret:r2(ds.reduce((s,d)=>s+(+d.returned||0),0)+gn.reduce((s,g)=>s+g.ret,0)),left:r2(ds.reduce((s,d)=>s+debtLeft(d),0)+gn.reduce((s,g)=>s+g.left,0))}:{ret:+p.ret||0,left:+p.left||0});
+  const gn=p?.gone||[], pr=p&&((ds.length||gn.length)&&ds.every(Boolean)?{ret:r2(sum(ds,d=>d.returned)+sum(gn,g=>g.ret)),left:r2(sum(ds,debtLeft)+sum(gn,g=>g.left))}:{ret:+p.ret||0,left:+p.left||0});
   /* his sum and name too: a debt changed after the trip left the old ones here — «должен 6 500 · вернул 1 000, осталось 4 000» (audit 23.12.2026) */
-  const pl=p&&ds.length&&ds.every(Boolean), pa=pl?r2(ds.reduce((s,d)=>s+(+d.amount||0),0)+gn.reduce((s,g)=>s+g.amount,0)):+p?.amount||0, pn=pl&&!gn.length?[...new Set(ds.map(d=>d.name.trim()))]:p?.names||[], pf=pl?r2(pa-pr.ret-pr.left):0;
-  const cats=[...r.cats.map(([c,v])=>[catOf(c).name,+v||0]),...(+r.over>0?[['Перерасход на начало',+r.over]]:[])], spent=r2(cats.reduce((s,x)=>s+x[1],0)), L=+r.left||0, bk=+r.back||0;
+  const pl=p&&ds.length&&ds.every(Boolean), pa=pl?r2(sum(ds)+sum(gn)):+p?.amount||0, pn=pl&&!gn.length?[...new Set(ds.map(d=>d.name.trim()))]:p?.names||[], pf=pl?r2(pa-pr.ret-pr.left):0;
+  const cats=[...r.cats.map(([c,v])=>[catOf(c).name,+v||0]),...(+r.over>0?[['Перерасход на начало',+r.over]]:[])], spent=sum(cats,x=>x[1]), L=+r.left||0, bk=+r.back||0;
   /* what a balance typed in the trip corrected: the result less what came in and went out (0 in a report of a trip without one);
      of it, his own money put in for an overspend then («Добавлено на командировку» saved with that balance) is a line of its own */
   const f0=r2(L-((+r.allow||0)+(+r.start||0)-spent-bk)), tu=Math.abs(f0)>=0.005?repTopUp(r):0, h=+r.hand||0, fx=r2(f0-tu-h);
@@ -4266,7 +4273,7 @@ function limPut(c,id,on){const k=nowKey(), old=(c.lim?.[id]||[]).filter(x=>x.fro
   const l=on===was?old:[...old,{from:k,on:on?1:0}];c.lim={...c.lim};if(l.length)c.lim[id]=l;else delete c.lim[id];if(!Object.keys(c.lim).length)delete c.lim}
 /* a category's own limit for a month («Категории», owner, 25.12.2026): settings.cats.max {id:[{from:'2026-12',v}]} — from that month on, the months before keep theirs; v 0 — taken off.
    It only shows what is left of it: the month's limit counts as it did. Counted in whole kopecks */
-const maxCan=c=>limCan(c)&&c.id!=='zakat', kp=n=>Math.round(+((+n||0)*100).toFixed(6));
+const maxCan=c=>limCan(c)&&c.id!=='zakat';
 const maxAt=(id,k)=>{let v=0;const l=maxCan(CAT[id])&&state.settings.cats?.max?.[id];if(Array.isArray(l))for(const x of l)if(x&&x.from<=k)v=+x.v||0;return v};
 function maxPut(c,id,v){const k=nowKey(), old=(c.max?.[id]||[]).filter(x=>x.from<k), was=old.length?old[old.length-1].v:0;
   const l=v===was?old:[...old,{from:k,v}];c.max={...c.max};if(l.length)c.max[id]=l;else delete c.max[id];if(!Object.keys(c.max).length)delete c.max}
@@ -4421,13 +4428,13 @@ function walletValue(id,upTo,base){
   const w=base||(state.settings.wallets||{})[id];
   if(!w||typeof w.amount!=='number') return null;
   /* the balance's day once, not a new Date for every record (12 500 records: about 4 times faster, audit 27.11.2026) */
-  let v=w.amount;const dy=anchorDay(w);
+  let v=kp(w.amount);const dy=anchorDay(w);
   for(const i of state.items){
     if(inAnchor(i,w,dy)) continue;
     if(upTo&&!(typeof i.date==='string'&&i.date<=upTo)) continue;
-    v+=walletDelta(i,id);
+    v+=kp(walletDelta(i,id));
   }
-  return r2(v);
+  return v/100;
 }
 /* a record about to be saved (nw; old — what it was before a change): the first account it takes below zero, or null.
    What a typed balance already holds (dated before the day it was typed) takes nothing; the old version gives its money back */
@@ -4471,12 +4478,12 @@ function renderWallets(){
   /* a hidden account that has money again (a record of it deleted or changed — audit 03.12.2026) comes back with «скрыт»:
      else «Всего денег» would leave its money out while zakat counts it */
   const L=ALL_ACCS.filter(w=>!accHidden(w.id)||Math.abs(walletValue(w.id)||0)>=0.005);
-  const V=Object.fromEntries(L.map(w=>[w.id,walletValue(w.id)])), typed=L.filter(w=>V[w.id]!==null), open=typed.filter(w=>!veiled(w.id)), vals=open.map(w=>V[w.id]), all=r2(vals.reduce((a,b)=>a+b,0));
+  const V=Object.fromEntries(L.map(w=>[w.id,walletValue(w.id)])), typed=L.filter(w=>V[w.id]!==null), open=typed.filter(w=>!veiled(w.id)), vals=open.map(w=>V[w.id]), all=sum(vals,v=>v);
   $('moneyTotal').innerHTML=vals.length?kop(money(all)):typed.length?DOTS:'—';
   /* under the sum: on which day, and on how many accounts */
   $('moneyAsOf').textContent=typed.length?`на ${dayText(iso(now))} · ${open.length===typed.length?`${vals.length} ${plural(vals.length,'счёт','счёта','счетов')}`:open.length?'без скрытых сумм':'суммы скрыты'}`:'впишите суммы на счетах';$('moneyTotal').classList.toggle('neg',all<0);
   /* a group's sum, on the right of its name — null while none of its accounts has a balance typed */
-  const part=ids=>{const t=ids.filter(id=>V[id]!==null), v=t.filter(id=>!veiled(id));return v.length?money(r2(v.reduce((a,id)=>a+V[id],0))):t.length?DOTS:null};
+  const part=ids=>{const t=ids.filter(id=>V[id]!==null), v=t.filter(id=>!veiled(id));return v.length?money(sum(v,id=>V[id])):t.length?DOTS:null};
   const tile=w=>{
     const v=V[w.id];
     const name=`<span class="wn"${w.color?` style="--wc:${w.color}"`:''}>${w.ic?`<span aria-hidden="true">${w.ic}</span>`:''}${w.name}${accHidden(w.id)?' · скрыт':''}</span>`;
@@ -4844,7 +4851,7 @@ function bindXfer(){
     if(overStop($('xForm'),overdraw({type:'transfer',from,to,amount:r2(v),date:iso(now),created:Date.now()}),m=>{err.textContent=m;err.hidden=false},$('xForm').querySelector('button[type=submit]'),'перевести','перевода')) return;
     /* the form folds up and the accounts slide under the finger: the second tap of a double tap opens none of them */
     state.xfer={from,to};state.xferOpen=false;fresh();
-    try{const id=await store.add({type:'transfer',from,to,amount:Math.round(v*100)/100,date:iso(now),...(note?{note}:{}),created:Date.now()});toast(`Перевод: ${WNAME[from]} → ${WNAME[to]}, ${money(v)}`+(walletValue(to)===null?` · на «${WNAME[to]}» остаток не вписан, в «Всего денег» не входит`:''),()=>store.remove(id))}
+    try{const id=await store.add({type:'transfer',from,to,amount:r2(v),date:iso(now),...(note?{note}:{}),created:Date.now()});toast(`Перевод: ${WNAME[from]} → ${WNAME[to]}, ${money(v)}`+(walletValue(to)===null?` · на «${WNAME[to]}» остаток не вписан, в «Всего денег» не входит`:''),()=>store.remove(id))}
     /* the store already drew the screen back (the form is gone): it opens again with what was typed */
     catch(x){state.xfer={from,to,amount:raw,note};state.xferOpen=true;render();$('xAmount')?.focus({preventScroll:true});const m=x?.code==='quota_exceeded'?saveErr(x):'Не получилось сохранить перевод. Попробуйте ещё раз.', er=$('xErr');if(er){er.textContent=m;er.hidden=false}else toast(m)}
   };
@@ -4888,16 +4895,16 @@ function hawlEnd(s){
 }
 /* nisab and every comparison with it in whole kopecks: no rounding up, no float noise */
 const zNisab=z=>r2(NISAB_G[zMetal(z)]*(+z.price||0));
-const atNisab=(v,n)=>n>0&&Math.round(v*100)>=Math.round(n*100);
+const atNisab=(v,n)=>n>0&&kp(v)>=kp(n);
 /* «Закят» expenses since the app started counting (paidFrom); older ones were for years it doesn't hold */
 const zPays=()=>{const z=zset(), f=z.paidFrom||'', c=+z.paidCut||0;
   return state.items.filter(i=>typeOf(i)==='out'&&catOf(i.cat).id==='zakat'&&(!f||(typeof i.date==='string'&&i.date>=f))&&!(c&&(i.created||0)<=c))};
 /* zakat that fell due before day D: the lunar years plus zakat from debts that came back */
 function zDue(z,D){
   let due=0;
-  for(const y of z.years||[]) if(!D||y.due<D) due+=+y.amount||0;
-  for(const x of z.extra||[]) if(!D||x.date<D) due+=+x.amount||0;
-  return r2(due);
+  for(const y of z.years||[]) if(!D||y.due<D) due+=kp(y.amount);
+  for(const x of z.extra||[]) if(!D||x.date<D) due+=kp(x.amount);
+  return due/100;
 }
 function zLedger(z){const due=zDue(z),paid=r2(sum(zPays()));return {due,paid,owed:r2(Math.max(0,due-paid)),adv:r2(Math.max(0,paid-due))}}
 /* running totals by date, read with a binary search */
@@ -4928,6 +4935,7 @@ function zBuild(){
      already (from the balance before). Either way no drop below nisab is invented; when unsure, zakat is counted, not skipped.
      A record is inside a typed balance by the same rule as on «Деньги» (inAnchor). Each account keeps its own start and changes:
      on any day it counts at no less than 0 — a minus is his own debt, and those are not subtracted. */
+  /* All internal balances, loans and daily movements are kopecks until the model returns rubles. */
   let base=0,first='',anchorFirst='';const per={},delta={},fixes=[];
   const add=(id,d,v)=>{const m=per[id].d;m[d]=(m[d]||0)+v};
   for(const id of bases){
@@ -4938,17 +4946,17 @@ function zBuild(){
     /* several sums typed in one day: the last one is that day's balance — a slip fixed at once (1 000 000 for 100 000) stood in the zakat of every day before it (audit 23.12.2026) */
     A=dayLast(A);
     const dy=A.map(anchorDay), inA=(i,n)=>(i.created||0)<=(A[n].at||0)||(!A[n].reset&&i.date<dy[n]);
-    const t=firstAt(A[0]);let b=A[0].amount;const its=[];per[id]={d:{}};
+    const t=firstAt(A[0]);let b=kp(A[0].amount);const its=[];per[id]={d:{}};
     for(const i of state.items){
       if(typeof i.date!=='string')continue;
-      const v=walletDelta(i,id);if(!v)continue;
+      const v=kp(walletDelta(i,id));if(!v)continue;
       its.push([i,v]);if(inA(i,0))b-=v;add(id,i.date,v);
       if(!first||i.date<first)first=i.date;
     }
-    for(let n=1;n<A.length;n++){let r=A[n-1].amount;for(const [i,v] of its) if(!inA(i,n-1)&&inA(i,n)) r+=v;
-      const x=A[n].amount-r;
-      if(x<-0.005){const d=firstDay(A[n]);add(id,d,x);fixes.push({id,from:dy[n-1],d,left:-x})}
-      else if(x>0.005){if(n===1&&Math.abs(A[0].amount)>=0.005)b+=x;else add(id,dy[n-1],x)}} /* typed as 0 at first: nothing was there before that day — what it grew by came after it */
+    for(let n=1;n<A.length;n++){let r=kp(A[n-1].amount);for(const [i,v] of its) if(!inA(i,n-1)&&inA(i,n)) r+=v;
+      const x=kp(A[n].amount)-r;
+      if(x<0){const d=firstDay(A[n]);add(id,d,x);fixes.push({id,from:dy[n-1],d,left:-x})}
+      else if(x>0){if(n===1&&kp(A[0].amount)!==0)b+=x;else add(id,dy[n-1],x)}} /* typed as 0 at first: nothing was there before that day — what it grew by came after it */
     per[id].b=b;
     if(t){const d=firstDay(A[0]);if(!first||d<first)first=d;if(!anchorFirst||d<anchorFirst)anchorFirst=d}
   }
@@ -4956,16 +4964,16 @@ function zBuild(){
   /* debts owed to him, loan by loan: returns and forgiveness go to their own loan (older records by name, oldest loan first),
      never more than the loan really got back */
   const k=n=>String(n||'').trim().toLowerCase();
-  const loans=state.debts.filter(d=>!d.mine).map(d=>({d,id:d.id,name:k(d.name),dd:d.date||iso(new Date(d.created||0)),amount:+d.amount||0,cap:Math.min(+d.amount||0,(+d.returned||0)+(+d.forgiven||0)),got:[],used:0}));
+  const loans=state.debts.filter(d=>!d.mine).map(d=>({d,id:d.id,name:k(d.name),dd:d.date||iso(new Date(d.created||0)),amount:kp(d.amount),cap:Math.min(kp(d.amount),kp(d.returned)+kp(d.forgiven)),got:[],used:0}));
   const byId=Object.fromEntries(loans.map(l=>[l.id,l]));
   /* «Дал в долг» records: a loan without one was saved with «уже учёл» — the money left before the typed balances, so before
      the loan date it still counts as money; a record without a loan is a loan deleted from «Долги» */
   const has=new Set(), orphan=[];
   const gave=state.items.filter(i=>typeof i.date==='string'&&typeOf(i)==='debt'&&(i.dir||'out')==='out')
-    .map(i=>({i,name:k(String(i.label||'').replace(/^Дал в долг:\s*/,'')),v:+i.amount||0,c:i.created||0,l:null}));
+    .map(i=>({i,name:k(String(i.label||'').replace(/^Дал в долг:\s*/,'')),v:kp(i.amount),c:i.created||0,l:null}));
   const tie=(r,l)=>{if(l){has.add(l);r.l=l}};
   for(const r of gave) if(r.i.debt&&byId[r.i.debt]&&!has.has(byId[r.i.debt])) tie(r,byId[r.i.debt]);
-  for(const r of gave) if(!r.l) tie(r,loans.find(l=>!has.has(l)&&l.name===r.name&&l.dd===r.i.date&&Math.abs(l.amount-r.v)<0.01));
+  for(const r of gave) if(!r.l) tie(r,loans.find(l=>!has.has(l)&&l.name===r.name&&l.dd===r.i.date&&l.amount===r.v));
   /* a record whose date or sum was corrected later: it was still saved right after its loan (created never changes) */
   for(const r of gave) if(!r.l){let best=null;
     for(const l of loans){const g=r.c-(+l.d.created||0);if(has.has(l)||l.name!==r.name||!l.d.created||g<0||g>864e5)continue;if(!best||g<r.c-best.d.created)best=l}
@@ -4974,8 +4982,8 @@ function zBuild(){
   /* a loan without its record was saved with «уже учёл»: a later typed balance that came out lower already took it out —
      that drop belongs on the loan date; a loan older than every typed balance was never in them — before its date it was money */
   for(const l of loans.filter(l=>!has.has(l)&&l.amount>0).sort((a,b)=>a.dd.localeCompare(b.dd))){let v=l.amount;
-    for(const f of fixes){if(v<=0.005)break;if(f.left>0.005&&f.from<=l.dd&&f.d>=l.dd){const m=Math.min(v,f.left);f.left-=m;v-=m;add(f.id,l.dd,-m);add(f.id,f.d,m)}}
-    if(v>0.005&&l.dd<anchorFirst){base+=v;delta[l.dd]=(delta[l.dd]||0)-v}}
+    for(const f of fixes){if(v<=0)break;if(f.left>0&&f.from<=l.dd&&f.d>=l.dd){const m=Math.min(v,f.left);f.left-=m;v-=m;add(f.id,l.dd,-m);add(f.id,f.d,m)}}
+    if(v>0&&l.dd<anchorFirst){base+=v;delta[l.dd]=(delta[l.dd]||0)-v}}
   const recs=[];
   for(const i of state.items){
     if(typeof i.date!=='string')continue;
@@ -4983,36 +4991,36 @@ function zBuild(){
     if(typeOf(i)==='debt'&&i.dir==='back') n=String(i.label||'').replace(/^(Вернул долг|Возврат долга):\s*/,'');
     else if(typeOf(i)==='out'&&catOf(i.cat).id==='sadaqa'&&/^прощён долг: /.test(i.note||'')) n=i.note.replace(/^прощён долг: /,'');
     else continue;
-    recs.push({date:i.date,v:+i.amount||0,left:+i.amount||0,debt:i.debt,name:k(n),c:i.created||0});
+    recs.push({date:i.date,v:kp(i.amount),left:kp(i.amount),debt:i.debt,name:k(n),c:i.created||0});
   }
   recs.sort((a,b)=>a.date.localeCompare(b.date)||a.c-b.c);
-  const give=(l,date,v)=>{v=Math.min(v,l.cap-l.used);if(v>0.005){l.got.push({date,v});l.used+=v;return v}return 0};
+  const give=(l,date,v)=>{v=Math.min(v,l.cap-l.used);if(v>0){l.got.push({date,v});l.used+=v;return v}return 0};
   for(const r of recs) if(r.debt&&byId[r.debt]){give(byId[r.debt],r.date,r.v);r.left=0}
   const byDate=(a,b)=>a.dd.localeCompare(b.dd);
-  for(const r of recs){if(!(r.left>0.005))continue;
-    for(const l of loans.filter(l=>l.name===r.name&&l.dd<=r.date).sort(byDate)){if(r.left<=0.005)break;r.left-=give(l,r.date,r.left)}}
+  for(const r of recs){if(!(r.left>0))continue;
+    for(const l of loans.filter(l=>l.name===r.name&&l.dd<=r.date).sort(byDate)){if(r.left<=0)break;r.left-=give(l,r.date,r.left)}}
   /* a deleted loan comes back as far as returns no live loan took; the rest of it was written off */
   for(const o of orphan.sort(byDate)){const g={d:{},id:null,name:o.name,dd:o.dd,amount:0,cap:o.v,got:[],used:0};
-    for(const r of recs){if(!(r.left>0.005)||r.name!==g.name||r.date<g.dd)continue;r.left-=give(g,r.date,r.left)}
-    g.amount=g.cap=g.used;if(g.amount>0.005)loans.push(g)}
+    for(const r of recs){if(!(r.left>0)||r.name!==g.name||r.date<g.dd)continue;r.left-=give(g,r.date,r.left)}
+    g.amount=g.cap=g.used;if(g.amount>0)loans.push(g)}
   /* what the records don't explain (typed by hand) goes on the day the loan was closed, or today */
   for(const l of loans) if(l.id) give(l,l.d.closedAt?iso(new Date(l.d.closedAt)):iso(now),l.cap-l.used);
   const dTot={};
   for(const l of loans){dTot[l.dd]=(dTot[l.dd]||0)+l.amount;for(const g of l.got)dTot[g.date]=(dTot[g.date]||0)-g.v;if(!first||l.dd<first)first=l.dd}
   const debtsAt=D=>{let rel=0,doubt=0;const ids=[];
-    for(const l of loans){if(l.dd>D)continue;const v=l.amount-l.got.reduce((s,g)=>g.date<=D?s+g.v:s,0);if(v<0.005)continue;
+    for(const l of loans){if(l.dd>D)continue;const v=l.amount-l.got.reduce((s,g)=>g.date<=D?s+g.v:s,0);if(v<=0)continue;
       if(l.d.doubtful){doubt+=v;ids.push(l.id)}else rel+=v}
-    return {rel:r2(rel),doubt:r2(doubt),ids}};
-  const pay={};for(const i of zPays()) if(typeof i.date==='string') pay[i.date]=(pay[i.date]||0)+(+i.amount||0);
+    return {rel:rel/100,doubt:doubt/100,ids}};
+  const pay={};for(const i of zPays()) if(typeof i.date==='string') pay[i.date]=(pay[i.date]||0)+kp(i.amount);
   const W=cumBy(delta), DT=cumBy(dTot), P=cumBy(pay), hasB=bases.includes('broker');
   const AC=bases.map(id=>[id,per[id].b,cumBy(per[id].d)]), accs=(D,only)=>{let s=0;for(const [id,b,f] of AC) if(!only||id===only) s+=Math.max(0,b+f(D));return s};
   const at=D=>accs(D)+base+W(D);
   return {from:first,accFrom,missing,
-    at, broker:D=>hasB?accs(D,'broker'):0, piggy:D=>bases.includes('piggy')?accs(D,'piggy'):0, debtsAt, paid:D=>P(D),
+    at:D=>at(D)/100, broker:D=>hasB?accs(D,'broker')/100:0, piggy:D=>bases.includes('piggy')?accs(D,'piggy')/100:0, debtsAt, paid:D=>P(D)/100,
     /* accounts in minus on day D (they count as 0) — said under the sums, so they don't look lost */
-    neg:D=>AC.map(([id,b,f])=>({id,v:r2(b+f(D))})).filter(x=>x.v<0),
+    neg:D=>AC.map(([id,b,f])=>({id,v:(b+f(D))/100})).filter(x=>x.v<0),
     /* money + all debts + zakat already paid (paid zakat is either last year's debt or given early — both count back) */
-    pool0:D=>at(D)+DT(D)+P(D)};
+    pool0:D=>(at(D)+DT(D)+P(D))/100};
 }
 /* everything for the nisab check on day D: money + all debts − zakat still owed + zakat given early */
 const zPool=(z,M,D)=>M.pool0(D)-zDue(z,D);
@@ -5084,8 +5092,8 @@ function zRoll(M){
 /* paid zakat goes to the oldest unpaid year first */
 function zHistory(z){
   const dues=[...(z.years||[]).map(y=>({d:y.due,amount:+y.amount||0,y})),...(z.extra||[]).map(x=>({d:x.date,amount:+x.amount||0,x}))].sort((a,b)=>a.d.localeCompare(b.d));
-  let left=sum(zPays());
-  for(const r of dues){r.paid=r2(Math.min(r.amount,Math.max(0,left)));left-=r.amount}
+  let left=centsSum(zPays());
+  for(const r of dues){r.paid=Math.min(kp(r.amount),Math.max(0,left))/100;left-=kp(r.amount)}
   return dues;
 }
 /* lunar years a debt was marked doubtful on the zakat date: its zakat for those years is paid when the money comes back */
@@ -5457,7 +5465,7 @@ function bindZakat(z,M){
 
 /* whole percents of the categories that share one total, adding up to 100 (largest remainder) */
 function pctOf(list,total){
-  const by={};list.forEach(i=>{const id=catOf(i.cat).id;by[id]=(by[id]||0)+(+i.amount||0)});
+  const by=categorySums(list);
   const e=Object.entries(by).map(([c,v])=>{const x=total>0?v/total*100:0;return [c,Math.floor(x+1e-9),x]});
   let left=Math.round(100-e.reduce((s,x)=>s+x[1],0));
   for(const x of [...e].sort((a,b)=>(b[2]-b[1])-(a[2]-a[1]))){if(left<=0)break;if(x[2]-x[1]>1e-9){x[1]++;left--}}
@@ -5466,7 +5474,7 @@ function pctOf(list,total){
 /* a category's share: a sum too small for a whole percent is «<1», not 0 */
 const pctTxt=(p,v)=>p||!(v>0)?String(p||0):'<1';
 function barsHtml(list,total,pm,mk){
-  const by={};list.forEach(i=>{const id=catOf(i.cat).id;by[id]=(by[id]||0)+(+i.amount||0)});
+  const by=categorySums(list);
   /* a category at 0 ₽ (a trip result that came to exactly 0) has no bar */
   const rows=Object.entries(by).filter(r=>r[1]>=0.005).sort((a,b)=>b[1]-a[1]);
   /* bar length = the share */
@@ -5641,7 +5649,7 @@ function bindEdits(root){
       const v=parseNum(E.amount.value); if(!(v>0)) return fail(E.amount.value.trim()&&isNaN(v)?NUM_ERR+'.':'Введите сумму больше нуля.');
       /* the same cap as a new record (a sum already over it, saved before the cap, may stay) */
       if(v>MAX_ENTRY&&Math.abs(v-(+i.amount||0))>=0.005) return fail(BIG_ERR());
-      const p={amount:Math.round(v*100)/100,date:E.date.value||i.date};
+      const p={amount:r2(v),date:E.date.value||i.date};
       /* its own day may be «tomorrow» here (written a time zone ahead): only a later day picked now is stopped */
       if(p.date>iso(now)&&p.date!==i.date) return fail(FUTURE_ERR);
       if(early(p.date)&&p.date!==i.date) return fail(EARLY_ERR);
@@ -5879,8 +5887,8 @@ function rgRuns(arr){arr=ptJoin(arr);const out=[];
 function rgRow(g,showDate,af){
   /* opened, every return of it is kept in RG: a row whose first return is deleted stays open */
   const i0=g[0], n=g.length, k='rg'+i0.id, open=g.some(i=>RG.has('rg'+i.id)||i.id===state.actItem||i.id===state.editItem), pos=i0.dir==='back';
-  let amt=(pos?'+':'−')+money(r2(g.reduce((s,i)=>s+(+i.amount||0),0))), acls=pos?'pos':'spend';
-  const dv=af?r2(g.reduce((s,i)=>s+walletDelta(i,af),0)):0;if(dv){amt=(dv>0?'+':'−')+money(Math.abs(dv));acls=dv>0?'pos':'spend'}
+  let amt=(pos?'+':'−')+money(sum(g)), acls=pos?'pos':'spend';
+  const dv=af?sum(g,i=>walletDelta(i,af)):0;if(dv){amt=(dv>0?'+':'−')+money(Math.abs(dv));acls=dv>0?'pos':'spend'}
   const shut=g.filter(i=>{const d=recDebt(i);return d&&debtLeft(d)<0.005}).length, nd=`${n} ${plural(n,'долг','долга','долгов')}`;
   const dd=showDate&&typeof i0.date==='string'&&(i0.date!==iso(now)||showDate==='find')?esc(i0.date===iso(now)?'сегодня':relDay(i0.date)):'';
   const sub=[dd,accTag(i0.acc)||'—',nd+(shut===n?' закрыто':'')].filter(Boolean).join(' · ');
@@ -5922,7 +5930,7 @@ function listHtml(shown,af){
   return Object.entries(groups).map(([d,arr])=>{
     /* the day's sums are exactly the signed rows shown: personal ones, then trip ones in the trip colour. Debts only with an account
        picked (the money moved on it): else they are no income or spending, as on Итоги (owner, 11.12.2026) */
-    const tot=(p,tr)=>r2(arr.filter(i=>isTrip(i)===tr&&(af||typeOf(i)!=='debt')).reduce((a,i)=>{const v=rowDelta(i,af);return a+(p?Math.max(v,0):Math.max(-v,0))},0)),
+    const tot=(p,tr)=>sum(arr.filter(i=>isTrip(i)===tr&&(af||typeOf(i)!=='debt')),i=>Math.max(0,(p?1:-1)*rowDelta(i,af))),
       chips=[[tot(1,false),'+','pos'],[tot(0,false),'−','out'],[tot(1,true),'+','trip',1],[tot(0,true),'−','trip',1]].filter(x=>x[0]),
       chip=([v,s,c,tr])=>`<span class="${c}"${tr?' title="командировка" aria-label="командировка '+s+money(v)+'"':''}>${s}${money(v)}</span>`;
     return `<div class="day"><div class="dayhead"><h3>${dayName.format(isoToDate(d))}</h3><span class="num"${afT}>${chips.map(chip).join('')}</span></div><div class="dayitems">${rgRuns(arr).map(x=>Array.isArray(x)?rgRow(x,false,af):itemRow(x,false,af)).join('')}</div></div>`;
@@ -6070,14 +6078,11 @@ function monthStats(k){
   /* a trip result of 0 ₽ (zeroEnd) is not shown anywhere: a month with only it is an empty one */
   const it=state.items.filter(i=>typeof i.date==='string'&&i.date.startsWith(k)&&!zeroEnd(i));
   const own=it.filter(i=>!isTrip(i)), out=own.filter(i=>typeOf(i)==='out'), inc=own.filter(i=>typeOf(i)==='in'), lim=out.filter(recInLim);
-  const by=list=>{const m={};list.forEach(i=>{const c=catOf(i.cat).id;m[c]=(m[c]||0)+kp(i.amount)});
-    return Object.fromEntries(Object.entries(m).map(([id,cents])=>[id,cents/100]))};
-  const centsSum=list=>list.reduce((s,i)=>s+kp(i.amount),0);
   /* the overspend of a trip not yet ended counts in the limit of the month of its spending, as on Учёт (renderLedger) — under «Добавлено на командировку», the record it becomes when the trip ends */
-  const ov=tripOverRec(k)?.amount||0, limBy=by(lim), sepBy=by(out.filter(i=>!recInLim(i)));if(ov)limBy.trip_extra=(kp(limBy.trip_extra)+kp(ov))/100;
+  const ov=tripOverRec(k)?.amount||0, limBy=categorySums(lim), sepBy=categorySums(out.filter(i=>!recInLim(i)));if(ov)limBy.trip_extra=(kp(limBy.trip_extra)+kp(ov))/100;
   /* any: a month with only trip, zakat or broker records is not an empty one.
      broker: what went in minus what came out — in kopecks, so 0,1 + 0,2 − 0,3 is 0 */
-  return {any:it.length>0,inc:centsSum(inc)/100,incBy:by(inc),lim:(centsSum(lim)+kp(ov))/100,limBy,sepBy,
+  return {any:it.length>0,inc:centsSum(inc)/100,incBy:categorySums(inc),lim:(centsSum(lim)+kp(ov))/100,limBy,sepBy,
     broker:r2(toBroker(own)),
     trip:centsSum(it.filter(i=>isTrip(i)&&typeOf(i)==='out'&&!isBack(i)))/100};
 }
@@ -6090,7 +6095,7 @@ function yearStats(y){
     const t=typeOf(i);if(isTrip(i))continue;if(t==='out')m.outs.push(i);else if(t==='in')m.incs.push(i)}
   for(const k of Object.keys(tripOverBy())) if(M[k]){M[k].any=true;M[k].outs.push(tripOverRec(k))}
   const months=ks.map(k=>{const m=M[k], inc=r2(sum(m.incs)), out=r2(sum(m.outs));return {k,any:m.any,inc,out,bal:r2(inc-out)}});
-  const all=f=>r2(months.reduce((s,m)=>s+m[f],0));
+  const all=f=>sum(months,m=>m[f]);
   return {months,any:months.some(m=>m.any),inc:all('inc'),out:all('out'),bal:r2(all('inc')-all('out')),outs:ks.flatMap(k=>M[k].outs)};
 }
 const signed=n=>(n>0?'+':'')+money(n), tone=n=>n>0?'pos':n<0?'neg':'';
@@ -6100,7 +6105,7 @@ function renderYear(){
   const y=state.yr, s=yearStats(y), box=$('yearBox'), cy=now.getFullYear(), ys=state.items.filter(i=>typeof i.date==='string').map(i=>+i.date.slice(0,4)), lo=ys.reduce((a,b)=>Math.min(a,b),cy), hi=ys.reduce((a,b)=>Math.max(a,b),cy);
   $('yTitle').textContent=y;$('yPrev').disabled=y<=lo;$('yNext').disabled=y>=hi;
   if(!s.any){box.innerHTML=`<div class="empty"><p>За ${y} год записей нет.</p></div>`;return}
-  const by={};s.outs.forEach(i=>{const c=catOf(i.cat).id;by[c]=(by[c]||0)+(+i.amount||0)});
+  const by=categorySums(s.outs);
   const cats=Object.entries(by).filter(r=>r[1]>=0.005).sort((a,b)=>b[1]-a[1]).slice(0,3);
   const row=(n,v,c='',k='')=>`<div${k?` class="${k}"`:''}><span>${n}</span><b${c?` class="${c}"`:''}>${v}</b></div>`;
   const nm=k=>{const t=monthName.format(keyDate(k)).split(' ')[0];return t.charAt(0).toUpperCase()+t.slice(1)}, n0=n=>signed(n).replace(/\u00a0₽$/,'');
@@ -6385,7 +6390,7 @@ const debtRecs=d=>state.items.filter(i=>i.debt?i.debt===d.id:recDebt(i)===d);
 /* what taking these records away does to the typed balances: a record already inside a balance typed later doesn't move it, one after it does —
    so a loan typed into a balance and its return after it don't cancel out. «Сбербанк станет 15 000 ₽», or '' */
 const recsShift=recs=>{const ws=state.settings.wallets||{};
-  return ALL_ACCS.filter(w=>ws[w.id]&&typeof ws[w.id].amount==='number').map(w=>[w,r2(-recs.reduce((a,i)=>a+(inAnchor(i,ws[w.id])?0:walletDelta(i,w.id)),0))])
+  return ALL_ACCS.filter(w=>ws[w.id]&&typeof ws[w.id].amount==='number').map(w=>[w,-sum(recs,i=>inAnchor(i,ws[w.id])?0:walletDelta(i,w.id))])
     .filter(([,v])=>Math.abs(v)>=0.005).map(([w,v])=>veiled(w.id)?`${w.name} изменится`:`${w.name} станет ${money(r2(walletValue(w.id)+v))}`).join(', ')};
 /* the «закят с долга» its returns and its садака brought: with them gone it goes too (as delItem does for one return) */
 const debtZx=d=>(zset().extra||[]).filter(x=>x.debt===d.id);
@@ -6460,7 +6465,7 @@ function renderDebts(){
   /* oldest first: a person's loans are returned in this order */
   const open=debts.filter(d=>debtLeft(d)>0).sort((a,b)=>String(a.date).localeCompare(String(b.date))||(+a.created||0)-(+b.created||0));
   const closed=debts.filter(d=>debtLeft(d)<=0).sort((a,b)=>(b.closedAt||0)-(a.closedAt||0));
-  const total=open.reduce((s,d)=>s+debtLeft(d),0);
+  const total=sum(open,debtLeft);
   $('debtTotal').textContent=money(total);
   const people=debtPeople(open);
   $('debtSub').textContent=open.length?`${people} ${plural(people,'человек','человека','человек')} ещё не ${plural(people,'вернул','вернули','вернули')}`:'Никто ничего не должен';
@@ -6501,10 +6506,10 @@ function renderDebts(){
   if(!state.ready){list.innerHTML='<div class="empty"><p>Загружаю…</p></div>';return}
   /* one line per person, named as the newest loan spells it (from a capital letter); tap — a window with each loan and its buttons */
   const groups=[];open.forEach(d=>{const k=nk(d.name), c=+d.created||0;let g=groups.find(x=>x.k===k);if(!g){g={k,name:d.name.trim(),c,list:[]};groups.push(g)}else if(c>=g.c){g.name=d.name.trim();g.c=c}g.list.push(d)});
-  groups.sort((a,b)=>b.list.reduce((s,d)=>s+debtLeft(d),0)-a.list.reduce((s,d)=>s+debtLeft(d),0));
+  groups.sort((a,b)=>sum(b.list,debtLeft)-sum(a.list,debtLeft));
   /* the person's «Вернули всё / часть» go to this account: picked in the select, else the one his oldest loan was given from */
   const gAcc=g=>accOf(g.list[0],'cash',state.retAcc['g:'+g.k]), gName=g=>g.name.charAt(0).toUpperCase()+g.name.slice(1);
-  const gSum=g=>r2(g.list.reduce((s,d)=>s+debtLeft(d),0));
+  const gSum=g=>r2(sum(g.list,debtLeft));
   /* «2 долга · с 5 октября»; the partner's part of trip spending («Заплатил и за напарника»): every open loan of his came from it;
      «сомнительный» seen in the list too, not only in his window (check 10.12.2026) */
   const gSub=g=>{const n=g.list.length, first=g.list[0].date;
@@ -6521,7 +6526,7 @@ function renderDebts(){
   /* the window goes by itself when the person has nothing left to return */
   /* «Закрытые» the same way: one line per person (how many loans, how much came back); tap — a window with each of them */
   const cgroups=[];closed.forEach(d=>{const k=nk(d.name), c=+d.created||0;let g=cgroups.find(x=>x.k===k);if(!g){g={k,name:d.name.trim(),c,list:[]};cgroups.push(g)}else if(c>=g.c){g.name=d.name.trim();g.c=c}g.list.push(d)});
-  const cBack=g=>r2(g.list.reduce((s,d)=>s+(+d.returned||0),0)), cFg=g=>r2(g.list.reduce((s,d)=>s+(+d.forgiven||0),0)), cSub=g=>{const n=g.list.length;return `${n} ${plural(n,'долг','долга','долгов')}`};
+  const cBack=g=>r2(sum(g.list,d=>d.returned)), cFg=g=>r2(sum(g.list,d=>d.forgiven)), cSub=g=>{const n=g.list.length;return `${n} ${plural(n,'долг','долга','долгов')}`};
   /* forgiven loans didn't come back: said so — and when nothing came back, the sum shown is what was forgiven, not «0 ₽» */
   const cHow=g=>cFg(g)<0.005?'вернули всё':cBack(g)<0.005?(g.list.length>1?'прощены':'прощён'):'вернули часть · прощено '+money(cFg(g)), cSum=g=>cBack(g)>=0.005?cBack(g):cFg(g);
   const cgHtml=g=>`<button type="button" class="dgroup closed" data-dg="x:${esc(g.k)}" aria-haspopup="dialog"><b>${esc(gName(g))}</b><span class="sumv">${money(cSum(g))}</span><small>${cSub(g)} · ${cHow(g)}</small></button>`;
@@ -6549,7 +6554,7 @@ function renderDebts(){
     const b=list.querySelector(`[data-full="${CSS.escape(id)}"]`);b?.focus({preventScroll:true});inView(list.querySelector('.dcard')||b?.closest('.debt'))});
   list.querySelectorAll('[data-racc]').forEach(sel=>sel.onchange=()=>state.retAcc[sel.dataset.racc]=sel.value);
   /* day: from today(), taken first in each save below */
-  const backRec=(d,v,day)=>({type:'debt',dir:'back',amount:Math.round(v*100)/100,acc:retAccOf(d),date:day,label:'Возврат долга: '+d.name,debt:d.id,created:Date.now()});
+  const backRec=(d,v,day)=>({type:'debt',dir:'back',amount:r2(v),acc:retAccOf(d),date:day,label:'Возврат долга: '+d.name,debt:d.id,created:Date.now()});
   const zkNote=(zk,full)=>zk&&zakOn()?(full?` · закят с долга за ${zk.n} ${plural(zk.n,'год','года','лет')}: ${money(zk.amount)}`:` · закят с этой суммы: ${money(zk.amount)}`):'';
   /* the list is drawn again and the next loan's buttons come up under the finger: the second tap of a double tap is let go of (fresh) */
   list.querySelectorAll('[data-full]').forEach(b=>b.onclick=async()=>{
@@ -6568,7 +6573,7 @@ function renderDebts(){
     const day=today();{const w=returnDateError(d,day);if(w)return toast(w)}
     b.disabled=true;fresh();
     try{
-      let rid;const zk=await store.batch(o=>{const r=rid=o.add({type:'out',amount:Math.round(left*100)/100,cat:'sadaqa',acc:'',date:day,note:'прощён долг: '+d.name,debt:d.id,created:Date.now()});
+      let rid;const zk=await store.batch(o=>{const r=rid=o.add({type:'out',amount:r2(left),cat:'sadaqa',acc:'',date:day,note:'прощён долг: '+d.name,debt:d.id,created:Date.now()});
         o.updateDebt(d.id,{forgiven:r2((+d.forgiven||0)+left),closedAt:Date.now()});return zDebtBack(o,d,left,r)});
       /* Shafi'i: forgiving doesn't remove the zakat on a debt for the years it was owed — that part belongs to the poor */
       toast(`Долг прощён: ${d.name} — ${money(left)} записано в садаку`+(zk?` · закят с долга ${money(zk.amount)} к оплате`:''),debtUndo(d,rid));
@@ -6608,13 +6613,13 @@ function renderDebts(){
         const rid=o.add({...backRec(d,take,day),acc,created:t+done.length}), ret=r2((+d.returned||0)+take), shut=debtLeft({...d,returned:ret})<=0;
         o.updateDebt(d.id,{returned:ret,...(shut?{closedAt:t}:{})});done.push({rid,take,shut});const x=zDebtBack(o,d,take,rid);if(x)xs.push(x)}
       return xs});
-    const got=r2(done.reduce((s,x)=>s+x.take,0)), shut=done.filter(x=>x.shut).length, left=r2(g.list.reduce((s,d)=>s+debtLeft(d),0)-got), n=g.list.length, zv=r2(sum(xs)), ids=done.map(x=>x.rid);
+    const got=sum(done,x=>x.take), shut=done.filter(x=>x.shut).length, left=r2(sum(g.list,debtLeft)-got), n=g.list.length, zv=r2(sum(xs)), ids=done.map(x=>x.rid);
     toast(`${nm} — вернули ${money(got)} ${toAcc(acc)}`+(left>=0.01?(shut?`, ${shut===1?'закрыт 1 долг':`закрыто ${shut} ${plural(shut,'долг','долга','долгов')}`}`:'')+`, осталось ${money(left)}`:n===1?', долг закрыт':n===2?', оба долга закрыты':`, все ${n} ${plural(n,'долг','долга','долгов')} закрыты`)+(zv>=0.01?` · закят с долга: ${money(zv)}`:''),
       ()=>store.batch(o=>{ids.forEach(id=>o.remove(id));was.forEach(([id,p])=>o.updateDebt(id,p));if(xs.length){const z=o.settings().zakat||{};o.patchSettings({zakat:{...z,extra:(z.extra||[]).filter(x=>!ids.includes(x.rec))}})}}));
   };
   /* the list is drawn again and the next person comes up under the finger: the second tap of a double tap is let go of (fresh) */
   list.querySelectorAll('[data-gfull]').forEach(b=>b.onclick=async()=>{const g=gOf(b.dataset.gfull);if(!g)return;b.disabled=true;fresh();
-    try{await gBack(g,g.list.reduce((s,d)=>s+debtLeft(d),0))}catch(e){b.disabled=false;toast(saveErr(e))}});
+    try{await gBack(g,sum(g.list,debtLeft))}catch(e){b.disabled=false;toast(saveErr(e))}});
   list.querySelectorAll('[data-gpartbtn]').forEach(b=>b.onclick=()=>{fresh();state.editing='g-'+b.dataset.gpartbtn;render();const x=list.querySelector('form[data-gpart] input');x?.focus({preventScroll:true});inView(x?.closest('.dg'))});
   list.querySelectorAll('form[data-gpart]').forEach(f=>{
     f.querySelector('[data-gcancel]').onclick=()=>{fresh();state.editing=null;render()};
@@ -6623,7 +6628,7 @@ function renderDebts(){
       if(!(v>0)){toast(isNaN(v)?NUM_ERR:'Введите сумму больше нуля');return}
       /* more than all of his loans: only what is left is recorded — and the toast says that sum */
       state.editing=null;fresh();
-      try{await gBack(g,Math.min(v,g.list.reduce((s,d)=>s+debtLeft(d),0)))}catch(x){reopen('g-'+g.k,'form[data-gpart] input',raw);toast(saveErr(x))}
+      try{await gBack(g,Math.min(v,sum(g.list,debtLeft)))}catch(x){reopen('g-'+g.k,'form[data-gpart] input',raw);toast(saveErr(x))}
     };
   });
   bindDebtEdit(list);
@@ -6634,7 +6639,7 @@ function renderDebts(){
 function renderOwe(){
   const mine=state.debts.filter(d=>d.mine), open=mine.filter(d=>debtLeft(d)>0).sort((a,b)=>String(a.date).localeCompare(String(b.date))), closed=mine.filter(d=>debtLeft(d)<=0).sort((a,b)=>(b.closedAt||0)-(a.closedAt||0));
   const panel=$('owePanel'), list=$('oweList');panel.hidden=!mine.length;
-  $('oweTotal').textContent=open.length?money(open.reduce((s,d)=>s+debtLeft(d),0)):'';
+  $('oweTotal').textContent=open.length?money(sum(open,debtLeft)):'';
   if(!mine.length){list.innerHTML='';return}
   state.payAcc=state.payAcc||{};
   /* as «Должники»: one line per debt (to whom, what is left, since when); a tap opens its window — «Отдать всё / часть» and the rest.
@@ -6659,7 +6664,7 @@ function renderOwe(){
   list.querySelectorAll('[data-opclose]').forEach(b=>b.onclick=()=>modalOut(b.closest('.wmodal'),()=>{fresh();state.openOwe=null;state.editing=null;render()}));
   list.querySelectorAll('[data-od]').forEach(b=>b.onclick=()=>{fresh();state.openOwe=b.dataset.od;state.editing=null;render()});
   /* day: from today(), taken first in each save below — the check against a typed balance (overdraw) goes by it too */
-  const payRec=(d,v,day)=>({type:'debt',dir:'pay',amount:Math.round(v*100)/100,acc:payAccOf(d),date:day,label:'Отдал долг: '+d.name,debt:d.id,created:Date.now()});
+  const payRec=(d,v,day)=>({type:'debt',dir:'pay',amount:r2(v),acc:payAccOf(d),date:day,label:'Отдал долг: '+d.name,debt:d.id,created:Date.now()});
   list.querySelectorAll('[data-oacc]').forEach(sel=>sel.onchange=()=>state.payAcc[sel.dataset.oacc]=sel.value);
   /* B: a new day drew the list anew in today() — the button on screen now */
   list.querySelectorAll('[data-ofull]').forEach(b=>b.onclick=async()=>{const day=today(), B=refind(b)||b, d=state.debts.find(x=>x.id===b.dataset.ofull), left=debtLeft(d), acc=payAccOf(d);
@@ -6719,7 +6724,7 @@ function bindDebtEdit(list){
     overWatch(f,f.querySelector('button[type=submit]'),f.querySelector('.err'));futWatch(f,f.elements.date,f.querySelector('.err'));dueWatch(f.elements.due,f.querySelector('.err'));
     f.onsubmit=async e=>{e.preventDefault();
       const d=state.debts.find(x=>x.id===f.dataset.deform), err=f.querySelector('.err'), bad=t=>{err.textContent=t;err.hidden=false;const e=f.elements, x=!e.who.value.trim()?e.who:!(parseNum(e.amount.value)>0)?e.amount:null;if(x)fieldErr(x,err)};
-      const name=f.elements.who.value.trim(), amount=Math.round(parseNum(f.elements.amount.value)*100)/100, date=f.elements.date.value||d.date, note=f.elements.note.value.trim(), due=f.elements.due.value, due0=isoOk(d.due)?d.due:'';
+      const name=f.elements.who.value.trim(), amount=r2(parseNum(f.elements.amount.value)), date=f.elements.date.value||d.date, note=f.elements.note.value.trim(), due=f.elements.due.value, due0=isoOk(d.due)?d.due:'';
       const back=(+d.returned||0)+(+d.forgiven||0);
       if(!name) return bad('Впишите имя.');
       if(!(amount>0)) return bad(f.elements.amount.value.trim()&&isNaN(amount)?NUM_ERR+'.':'Введите сумму больше нуля.');
@@ -6764,7 +6769,7 @@ $('oweForm').onsubmit=async e=>{
   {const w=dueBad($('oDue').value,$('oDate').value||iso(now)), er=$('oweErr');if(w){er.textContent=w;er.hidden=false;fieldErr($('oDue'),er);$('oDue').focus({preventScroll:true});return}}
   err.hidden=true;
   try{
-    const amt=Math.round(amount*100)/100, date=$('oDate').value||iso(now), acc=$('oAcc').value;
+    const amt=r2(amount), date=$('oDate').value||iso(now), acc=$('oAcc').value;
     const rec={type:'debt',dir:'in',amount:amt,acc,date,label:'Взял в долг: '+name,created:Date.now()};
     /* the debt and its record — one write: a failed save leaves neither, so a second try doesn't make two debts */
     /* «Отменить» in the message: the debt and its record go in one write, as with a partner's debt */
@@ -6807,7 +6812,7 @@ $('debtForm').onsubmit=async e=>{
   if(amount>MAX_ENTRY){err.textContent=BIG_ERR();err.hidden=false;fieldErr($('dAmount'),err);$('dAmount').focus({preventScroll:true});return}
   if($('dDate').value>iso(now)||early($('dDate').value)){err.textContent=early($('dDate').value)?EARLY_ERR:FUTURE_ERR;err.hidden=false;$('dDate').focus({preventScroll:true});return}
   {const w=dueBad($('dDue').value,$('dDate').value||iso(now)), er=$('debtErr');if(w){er.textContent=w;er.hidden=false;fieldErr($('dDue'),er);$('dDue').focus({preventScroll:true});return}}
-  const amt=Math.round(amount*100)/100, date=$('dDate').value||iso(now), acc=$('dAcc').value, btn=$('debtForm').querySelector('.submit');
+  const amt=r2(amount), date=$('dDate').value||iso(now), acc=$('dAcc').value, btn=$('debtForm').querySelector('.submit');
   const rec={type:'debt',dir:'out',amount:amt,acc,date,label:'Дал в долг: '+name,created:Date.now()};
   /* more than the account holds: said first, a second «Записать долг» goes ahead */
   if(acc&&overStop($('debtForm'),overdraw(rec),m=>{err.textContent=m;err.hidden=false},btn,'записать долг')) return;
