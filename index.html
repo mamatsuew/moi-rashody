@@ -3101,6 +3101,7 @@ function localStore(){
     patchSettings(p){d.settings={...d.settings,...p}},
     /* the settings as this write has them so far (an earlier patch in it included) */
     settings(){return d.settings},
+    items(){return d.items},
     addDebt(x){const id=nid();d.debts.push({...x,id});return id},
     updateDebt(id,p){d.debts=d.debts.map(x=>x.id===id?{...x,...p}:x)},
     /* ids: its records go in the same write; «Отменить» puts the debt and them back as they were */
@@ -3673,17 +3674,24 @@ function tripCloseFix(o,x,d){
   o.update(x.id,p);brokerFix(o,x,{...x,...p});
   return closeTxt(L);
 }
-/* what a record adds to the debt to the broker: the % of a personal income, less what it sent to the broker account (a transfer there,
-   «Брокер» as an expense), plus what it took back out of it; a trip record — nothing */
-const brokerVal=i=>i&&!isTrip(i)?brokerDue([i])-toBroker([i]):0;
-/* a record a → b (null: not there — deleted, or put back): brokerOwed counts records saved after «Сверить»; one saved before it is in
-   the debt typed then — when it changes, that typed debt moves by the difference (both ways, each side rounded: «Отменить» brings it back
-   to the kopeck). First for a trip result moved by a record saved later (it keeps the moment the trip ended); since 11.11.2026 for
-   every record (owner's choice): an old income fixed or deleted after «Сверить» left the debt as typed — 10 000 ₽ for an income of 10 000 */
-/* since: «Откладывать %» was turned on then with a clean sheet — a record saved before that is not in the debt, changing it moves nothing (audit 23.12.2026) */
-const brokerFix=(o,a,b)=>{const s=o.settings().brokerOwed, d=r2(brokerVal(b))-r2(brokerVal(a));
-  if(s&&+s.since>0&&((a||b)?.created||0)<=+s.since) return;
-  if(s&&(+s.at||0)>=((a||b)?.created||0)&&Math.abs(d)>=0.005) o.patchSettings({brokerOwed:{...s,amount:r2((+s.amount||0)+d)}})};
+/* «Сверить» includes the rounded % of ALL earlier incomes plus a manual adjustment.
+   Preserve that adjustment by comparing the rounded totals on either side of the edit.
+   Use the batch's other records: a trip result can change in this same write. */
+const brokerFix=(o,a,b)=>{
+  const s=o.settings().brokerOwed, i=a||b;
+  if(!s||!i)return;
+  const included=x=>(x.created||0)<=(+s.at||0)&&!(+s.since>0&&(x.created||0)<=+s.since);
+  if(!included(i))return;
+  const before=brokerUnits(a), after=brokerUnits(b);
+  let delta=0;
+  if(before!==after){
+    const base=brokerTotal(o.items().filter(x=>x.id!==i.id&&included(x)));
+    delta=brokerKp(base+after)-brokerKp(base+before);
+  }
+  const sent=x=>x&&!isTrip(x)?kp(toBroker([x])):0;
+  delta+=sent(a)-sent(b);
+  if(delta)o.patchSettings({brokerOwed:{...s,amount:(kp(s.amount)+delta)/100}});
+};
 /* «Отменить»: the result record back as it was (put back if it went), and the debt to the broker with it */
 const closeBack=(o,x)=>{brokerFix(o,state.items.find(i=>i.id===x.id)||x,x);o.update(x.id,x);o.restore(x)};
 /* a record deleted (back: put back by «Отменить»): what it added leaves the typed debt — a trip result's %, else a trip opened again
@@ -4115,7 +4123,16 @@ function brokerRates(inc){
 }
 /* due to the broker from these records: each personal income at the % of the time it was saved;
    income that came straight to the broker account (dividends) is already there — no % from it */
-const brokerDue=list=>list.reduce((s,i)=>brokerTakes(i)?s+(+i.amount||0)*brokerPctAt(i.created||0)/100:s,0);
+/* Keep fractions of a kopeck until the total is known. A rate with two decimal
+   places gives 10 000 units per kopeck. Large histories can exceed safe integers. */
+const brokerUnits=i=>i&&brokerTakes(i)?BigInt(kp(i.amount))*BigInt(kp(brokerPctAt(i.created||0))):0n;
+const brokerTotal=list=>list.reduce((s,i)=>s+brokerUnits(i),0n);
+// Ties go towards +infinity, including a negative opening balance.
+const brokerKp=u=>Number(u<0n?-((-u+4999n)/10000n):(u+5000n)/10000n);
+const brokerCash=v=>BigInt(kp(v))*10000n;
+const brokerNet=list=>brokerTotal(list)-brokerCash(toBroker(list));
+const brokerDue=list=>Number(brokerTotal(list))/1000000;
+const brokerVal=i=>i&&!isTrip(i)?Number(brokerNet([i]))/1000000:0;
 function brokerOwed(raw){
   /* % of every income (except командировочные) adds up until it's sent to the broker; below zero — sent more than was due.
      raw: not yet rounded to kopecks — for a sum worked out from it, so half a kopeck is rounded only once */
@@ -4124,8 +4141,9 @@ function brokerOwed(raw){
   /* by when a record was saved, not its date: one saved after «Сверить» counts even when dated earlier — an income remembered
      later still owes its % (owner's choice, 22.10.2026); account balances keep the day rule (inAnchor). A trip result moved by
      a record saved after it, or deleted: brokerFix (endDel) moves the typed debt */
-  const after=state.items.filter(i=>(i.created||0)>(o.at||0)&&!isTrip(i)), v=(+o.amount||0)+brokerDue(after)-toBroker(after);
-  return raw?v:r2(v);
+  const after=state.items.filter(i=>(i.created||0)>(o.at||0)&&!isTrip(i)), u=brokerCash(o.amount)+brokerNet(after);
+  if(raw==='units')return u;
+  return raw?Number(u)/1000000:brokerKp(u)/100;
 }
 /* «Разделы» in «Настройки и копия», no notes (owner, 10.12.2026). The sum typed and not saved stays in its field until the window closes */
 function renderSets(){
@@ -4193,7 +4211,7 @@ function renderBroker(inc,out){
     :o>=0.01?zRow('Не отложено на брокерский счёт',money(o),'','',sv)
     :o<=-0.01?zRow('Отложено больше, чем нужно',money(-o),'уменьшит то, что положено с новых доходов','',sv)
     :zRow('На брокерский счёт','<span class="zv zok">Всё отложено</span>','','',sv);
-  const own=inMonth().filter(i=>!isTrip(i)), due=brokerDue(inc), done=brokerIn(own), wd=brokerOutOf(own);
+  const own=inMonth().filter(i=>!isTrip(i)), due=brokerTotal(inc), done=brokerIn(own), wd=brokerOutOf(own);
   const head=(t,l,n)=>`<div class="zrow zhd"><div><span>${t}</span>${n?`<small>${n}</small>`:''}</div><button type="button" class="linkbtn" id="pSet">${l}</button></div>`;
   /* 0 now, and nothing was due this month at an older % either */
   if(!pct&&!(due>0)) box.innerHTML=`<div class="zcard">${head(`С дохода · ${pctT(0)} — ничего не откладывается`,'+ Указать %')}${o!==null&&Math.abs(o)>=0.01?oRow:''}</div>`;
@@ -4204,19 +4222,19 @@ function renderBroker(inc,out){
        pays it first — that is not an overpayment. From the debt not yet rounded: o and this month's due may hold the same
        half a kopeck, and rounded twice it turned into a kopeck of «долг себе» */
     const ms=monthKey()+'-01', aft=state.items.filter(i=>!isTrip(i)&&typeof i.date==='string'&&i.date>=ms);
-    const s0=o===null?0:brokerOwed(1)-brokerDue(aft)+toBroker(aft), old=r2(s0), toOld=v=>old>=0.01&&v>=0.01?r2(Math.min(old,v)):0;
+    const s0=o===null?0n:brokerOwed('units')-brokerNet(aft), old=brokerKp(s0)/100, toOld=v=>old>=0.01&&v>=0.01?r2(Math.min(old,v)):0;
     /* «положено» as a step of that debt, each end rounded once: rounded on its own, each month's half a kopeck went up —
        «Ещё перевести 1 234,57 ₽» next to «Долг себе 1 234,56 ₽». So the months add up to the debt.
        What was taken out of the broker account this month is to be put back too (as in the debt to himself) */
-    const dueR=r2(r2(s0+due)-old), rest=r2(dueR-done+wd);
+    const dueR=(brokerKp(s0+due)-brokerKp(s0))/100, rest=(kp(dueR)-kp(done)+kp(wd))/100;
     /* never more to send than is owed: an overpayment the month began with covers its due, so does the debt typed in «Сверить»
        (this month or, for a month gone by, later — the debt it began with is worked out from it; whether the check lowered the debt
        or raised it isn't kept, so it only says «по сверке»). For a month gone by, what later months put aside over their own due
        pays the oldest debt first (as toOld says there) — it comes off the debt this month ended with; what a later month left
        unsent is its own debt and adds nothing here. Said under the row, so «Положено − Отложено» and the sum don't seem to disagree */
-    const last=()=>{if(rest>=0.01){const e=Math.max(0,Math.min(rest,r2(old+rest))), lt={};let x=s0+due-done+wd, v=o===null?e:Math.min(e,Math.max(0,o));
+    const last=()=>{if(rest>=0.01){const e=Math.max(0,Math.min(rest,r2(old+rest))), lt={};let x=s0+due-brokerCash(done)+brokerCash(wd), v=o===null?e:Math.min(e,Math.max(0,o));
         for(const i of aft){const k=i.date.slice(0,7);if(k>monthKey())(lt[k]=lt[k]||[]).push(i)}
-        for(const k of Object.keys(lt).sort()){const d=brokerDue(lt[k])-toBroker(lt[k]);if(d<0){x=Math.max(0,x+d);v=Math.min(v,r2(x))}}
+        for(const k of Object.keys(lt).sort()){const d=brokerNet(lt[k]);if(d<0n){x=x+d<0n?0n:x+d;v=Math.min(v,brokerKp(x)/100)}}
         const cE=r2(rest-e), cN=r2(e-v), bo=state.settings.brokerOwed, ck=(bo?.at||0)>=new Date(state.y,state.m,1).getTime(), off=ck&&+bo?.since>0&&bo.since===bo.at;
         const n=[cE>=0.01?(off?`до включения не считалось: ${money(cE)}`:ck?`по сверке покрыто ${money(cE)}`:`переплата прошлых месяцев покрыла ${money(cE)}`):'',cN>=0.01?`переводы следующих месяцев покрыли ${money(cN)}`:''].filter(Boolean).join(', ');
         return v>=0.01?zRow('Осталось перевести',money(v),n,'zsum'):`<div class="zrow zsum zgood"><div><span>Отложено всё ✓</span>${n?`<small>${n}</small>`:''}</div></div>`}
