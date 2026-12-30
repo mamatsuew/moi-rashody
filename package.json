@@ -1,0 +1,10 @@
+{
+  "name": "moi-rashody",
+  "private": true,
+  "scripts": {
+    "perf": "node audit/tools/performance.js"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}
