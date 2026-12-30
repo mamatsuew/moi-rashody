@@ -3055,8 +3055,23 @@ function localStore(){
      (no Web Locks): a save waiting for its turn would let the page move the focus off a button it disabled meanwhile */
   const heal=()=>{if(!mine.length||own()||status)return false;try{mut(()=>{},{outer:true})}catch(e){if(e?.code!=='quota_exceeded'){console.error(e);tell(true)}}return true};
   /* the data being replaced stays one step back under its own key; no room for it — an older step-back copy goes, it would pass for this one */
-  const prev=f=>{let k=false, gone=[];try{const r=localStorage.getItem(KEY);if(r){gone=save(PV,r,1);k=true;try{localStorage.setItem(PA,String(Date.now()))}catch(e){}}}catch(e){try{dropPrev()}catch(x){}}
-    try{return f()}catch(e){if(k)try{dropPrev();putBack(gone)}catch(x){}throw e}};
+  const prev=f=>{
+    // Keep the original pair even if the temporary copy overwrites it without evicting anything.
+    const before=[PV,PA].map(k=>[k,localStorage.getItem(k)]).filter(([,v])=>v!==null);
+    let gone=[];
+    try{
+      const r=localStorage.getItem(KEY);
+      dropPrev();
+      if(r){
+        gone=save(PV,r,1,false);
+        try{localStorage.setItem(PA,String(Date.now()))}catch(e){}
+      }
+    }catch(e){try{dropPrev()}catch(x){}}
+    try{return f()}catch(e){
+      try{dropPrev();putBack(before);putBack(gone)}catch(x){}
+      tell();throw e;
+    }
+  };
   addEventListener('storage',e=>{if(e.key===KEY){fresh();if(!heal())tell(true)}});
   const nid=()=>'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
   /* the changes, made on one copy of the data. batch(): several of them in one write — a debt and its record are kept both, or neither */
