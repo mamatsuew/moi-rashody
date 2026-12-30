@@ -6022,9 +6022,11 @@ const historyWindow=(()=>{
       if(!chunked)return rowsHtml(rows);
       let html='';
       for(let j=0;j<rows.length;j+=40){
-        const part=rows.slice(j,j+40), id=day+'-'+j+'-'+part.length, index=parts.length;
+        // The last chunk stays mounted after a deletion so near() can move
+        // focus immediately. Only its measured height depends on the count.
+        const part=rows.slice(j,j+40), id=day+'-'+j, index=parts.length;
         const show=count<40||!preview&&live.has(id);
-        const h=(!preview&&heights.get(id))||44*part.length;
+        const size=heights.get(id), h=!preview&&size?.n===part.length?size.h:44*part.length;
         parts.push({id,rows:part});
         html+='<div class="history-part" data-part="'+index+'"'+(show?'':' style="height:'+h+'px"')+'>'+(show?rowsHtml(part):'')+'</div>';
         count+=part.length;
@@ -6045,7 +6047,7 @@ const historyWindow=(()=>{
           el.style.height='';el.innerHTML=rowsHtml(rows);live.add(id);
           rgBind(el);armDeletes(el,delItem,'Запись удалена',delAsk);
         }else if(el.firstChild&&r.height&&!el.contains(document.activeElement)){
-          heights.set(id,r.height);el.style.height=r.height+'px';el.replaceChildren();live.delete(id);
+          heights.set(id,{n:rows.length,h:r.height});el.style.height=r.height+'px';el.replaceChildren();live.delete(id);
         }
       }
     },{root:$('scroller'),rootMargin:'900px 0px'});

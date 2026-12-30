@@ -24,6 +24,13 @@ module.exports = {
     if(!await waitFor(()=>visible(row(0,'open'))))return false;
     $('tabMoney').click();$('tabHistory').click();
     if(!await waitFor(()=>visible(row(0))))return false;
+    // Последняя порция меняет размер. После удаления фокус остаётся на следующей операции.
+    row(1).click();
+    const del=row(1,'id');
+    del.focus();del.click();del.dataset.at=Date.now()-1000;del.click();
+    if(!await waitFor(()=>state.items.length===1199&&document.activeElement===row(0)))return false;
+    await $('toast').querySelector('[data-u]').onclick();
+    if(state.items.length!==1200)return false;
     await frame();await frame();sc.scrollTop=0;
     if(!await waitFor(()=>visible(row(1199))))return false;
     row(1199).click();
