@@ -5661,9 +5661,12 @@ function bindEdits(root){
       if(asTr) Object.assign(p,{type:'transfer',from:p.acc,to:toW,cat:undefined,acc:undefined,label:undefined,scope:undefined});
       if(E.note) p.note=E.note.value.trim();
       /* «Повторять каждый месяц»: switched on, off, or its latest record changed — the next ones follow it */
-      const ev0=evOf(i), evSw=E.ev&&!E.ev.closest('[hidden]'), evOn=evSw&&E.ev.checked;
+      const ev0=evOf(i), evSw=E.ev&&!asTr&&evCan(f.dataset.es,E.cat.value), evOn=evSw&&E.ev.checked;
+      /* A transfer or trip record leaves the series. Only its latest occurrence controls future payments. */
+      const evOff=ev0&&!evOn&&(evSw||!evMates(i).some(x=>x.date>i.date));
+      if(i.ev&&!evOn)p.ev=undefined;
       if(evOn&&!ev0) p.ev='e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-      const evNew=evOn&&!(ev0&&evMates(i).some(x=>x.date>p.date))?{id:p.ev||i.ev,type:p.type||typeOf(i),cat:p.cat||i.cat,label:p.label||'',note:p.note||'',amount:p.amount,acc:p.acc||'',...evPlan(i,p.date)}:null, evOff=evSw&&!evOn&&ev0;
+      const evNew=evOn&&!(ev0&&evMates(i).some(x=>x.date>p.date))?{id:p.ev||i.ev,type:p.type||typeOf(i),cat:p.cat||i.cat,label:p.label||'',note:p.note||'',amount:p.amount,acc:p.acc||'',...evPlan(i,p.date)}:null;
       const evSay=evOff?' · больше не повторяется':evOn&&!ev0?` · повтор ${evWhen(evNew.next)}`:'';
       /* a debt record: its debt follows — the loan's sum and date, or how much came back */
       const d=recDebt(i), dp=d?debtPatch(d,i,p.amount,p.date):null;
