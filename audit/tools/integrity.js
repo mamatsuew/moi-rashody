@@ -40,6 +40,23 @@ module.exports = {
     window.dispatchEvent(new StorageEvent('storage',{key:'expenses-v1'}));
     return JSON.parse(text).items.length===17&&localStorage['expenses-v1']===text;
   },
+  async 'запоздалое событие не возвращает удалённую во второй вкладке запись'() {
+    const a=localStore(), b=localStore(), item=state.items[0];
+    const id=await a.add(item);
+    await b.remove(id);
+    for(let i=0;i<16;i++)await b.patchSettings({budget:30000+i});
+    await a.patchSettings({budget:40000});
+    return !JSON.parse(localStorage['expenses-v1']).items.some(x=>x.id===id);
+  },
+  async 'одновременные добавления от одной версии объединяются'() {
+    const a=localStore(), b=localStore(), item=state.items[0];
+    const base=localStorage['expenses-v1'], id1=await a.add(item);
+    localStorage['expenses-v1']=base; // b прочитал исходную версию до завершения записи a
+    const id2=await b.add(item);
+    await a.patchSettings({budget:40000});
+    const ids=JSON.parse(localStorage['expenses-v1']).items.map(x=>x.id);
+    return ids.includes(id1)&&ids.includes(id2);
+  },
   async 'поздняя трата относится к октябрю, ноябрь и его отчёт остаются прежними'() {
     const dates=['2026-10-10','2026-11-10'],at=i=>Date.parse(dates[i]+'T12:00:00+03:00'),st=i=>({amount:0,at:at(i),day:dates[i]});
     const items=dates.map((date,i)=>({id:'c'+i,type:'in',cat:'trip_left',date,created:at(i),amount:i?100:5000,tripPrev:{tripStart:i?st(0):null,tripEnd:i?at(0):0}}));

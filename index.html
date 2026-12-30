@@ -3018,15 +3018,24 @@ function localStore(){
     try{data=parse(r);last=r;status='';kept=true;extLog=[...extLog,[ext,touched(was,data)]].slice(-20)}
     catch(e){status='broken';keepBrokenRaw(r);last=r;extLog=[...extLog,[ext,new Set(['*'])]].slice(-20);return}
     /* the writes of this copy the other one saw are in its data now; those it didn't see are left, to be put on top again */
-    if(!own()){const R=revs(data);let k=mine.length;while(k--&&!R.includes(mine[k].id));mine=mine.slice(k+1)}
+    if(!own()&&mine.length){
+      const R=revs(data);
+      let k=mine.length;
+      while(k--&&!R.includes(mine[k].id)){}
+      mine=mine.slice(k+1);
+      // A replacement is a boundary. A full history without our base cannot prove a race:
+      // our write may already have been superseded (or deleted) in the other tab.
+      if(mine.length){
+        const base=mine[0].b, prior=revs(base);
+        if((base.gen||'')!==(data.gen||'')||(R.length>=16&&!R.includes(prior[prior.length-1])))mine=[];
+      }
+    }
   };
   /* records and debts by id: those this copy added, changed (from b to d) or deleted — over the other copy's t; one it deleted there stays deleted */
   const put=(t,b,d)=>{const B=new Map(b.filter(x=>x.id!=null).map(x=>[x.id,x])), D=new Map(d.filter(x=>x.id!=null).map(x=>[x.id,x])), T=new Set(t.map(x=>x.id));
     return [...t.filter(x=>!B.has(x.id)||D.has(x.id)).map(x=>D.has(x.id)&&D.get(x.id)!==B.get(x.id)?D.get(x.id):x),...d.filter(x=>x.id!=null&&!B.has(x.id)&&!T.has(x.id))]};
-  /* the writes ws of this copy, written over, put on top of t: a whole new set of data («Загрузить копию», «Очистить всё» — a new gen) as it
-     was; the changes made after it record by record and setting by setting — not those made on data since replaced (another gen) */
-  const fold=(t,ws)=>{const j=ws.map(w=>w.whole).lastIndexOf(true), x=j<0?t:{...t,items:ws[j].d.items,debts:ws[j].d.debts,settings:ws[j].d.settings,gen:ws[j].d.gen}, r=ws.slice(j+1);
-    if(!r.length||(r[0].d.gen||'')!==(x.gen||''))return x;
+  // Only merge incremental writes from the same generation. Never replay a snapshot.
+  const fold=(x,r)=>{
     const b=r[0].b, d=r[r.length-1].d, s={...x.settings};
     for(const k of new Set([...Object.keys(b.settings),...Object.keys(d.settings)])) if(b.settings[k]!==d.settings[k]){if(hasOwn(d.settings,k))s[k]=d.settings[k];else delete s[k]}
     return {...x,items:put(x.items,b.items,d.items),debts:put(x.debts,b.debts,d.debts),settings:s}};
@@ -3049,7 +3058,7 @@ function localStore(){
     const s=JSON.stringify(d);
     /* no room: what is kept aside gives up its place first (save) — what is saved now matters more */
     try{save(KEY,s)}catch(e){status='full';tell(outer);throw fail()}
-    mine=[...(lost.length||whole?[]:mine),{id,at:Date.now(),b:whole?null:b0,d,whole}].slice(-16);
+    mine=whole?[]:[...(lost.length?[]:mine),{id,at:Date.now(),b:b0,d}].slice(-16);
     data=d;last=s;status='';tell(outer);return r};
   /* another copy wrote over a write of this one: it goes back on top at once, drawn as another copy's save. The write stays synchronous
      (no Web Locks): a save waiting for its turn would let the page move the focus off a button it disabled meanwhile */
