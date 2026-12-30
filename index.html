@@ -3618,21 +3618,31 @@ const tripReopen=(o,p)=>o.patchSettings({tripStart:p.tripStart||null,tripEnd:+p.
 function tripClosed(i){
   const end=+state.settings.tripEnd||0, c=+i.pastTrip||i.created||0;
   if(!isTrip(i)||!end||c>end+(+i.pastTrip?5000:0)) return null;
-  const x=state.items.filter(x=>TRIP_END.includes(catOf(x.cat).id)&&(x.created||0)>=c).sort((a,b)=>(a.created||0)-(b.created||0))[0], p=x?.tripPrev;
+  const x=i.pastTrip?tripResult(c):state.items.filter(x=>TRIP_END.includes(catOf(x.cat).id)&&(x.created||0)>=c).sort((a,b)=>(a.created||0)-(b.created||0))[0], p=x?.tripPrev;
   return x&&!(p&&(c<=(+p.tripEnd||0)||(p.tripStart&&inAnchor(i,tripAnc(p.tripStart,p.tripEnd)))))?x:null;
 }
 /* the «Добавлено на командировку» «Указать остаток» writes for an overspend while a trip goes on: its tripPrev holds the balance typed with it,
    at its own moment (no «Командировка закончилась» record has that) — not a trip's result, even saved seconds before one */
 const tripSync=x=>+x.created>0&&+x.tripPrev?.tripStart?.at===+x.created;
-/* a trip record saved after the last trip ended but dated before the day it ended (forgotten till then): it belongs to that trip —
-   the record that holds its result, or null (no trip ended, or a trip balance typed since already holds it).
-   endDay: the day it ended counts too — only where he is asked (a personal record turned «Командировка» in «Изменить запись», owner's
-   choice 11.11.2026): a forgotten expense of that day went silently to the next trip. A new record of that day is not asked — a trip
-   begun the same day takes it */
+// The closing timestamp is stable across backup imports, unlike record ids.
+const isTripEnd=x=>TRIP_END.includes(catOf(x.cat).id)&&!tripSync(x)&&+x.created>0;
+const tripResult=at=>state.items.find(x=>+x.created===at&&isTripEnd(x));
+const tripEndDay=x=>anchorDay({at:+x.created});
 function pastTripOf(i,endDay){
-  const end=+state.settings.tripEnd||0, st=tripAnc(state.settings.tripStart,end), ed=anchorDay({at:end});
-  if(!isTrip(i)||!end||(i.created||0)<=end||(st&&inAnchor(i,st))||!(typeof i.date==='string'&&(i.date<ed||endDay&&i.date===ed))) return null;
-  return state.items.find(x=>TRIP_END.includes(catOf(x.cat).id)&&!tripSync(x)&&Math.abs((x.created||0)-end)<=5000)||null;
+  const end=+state.settings.tripEnd||0;
+  if(!end||!isTrip(i)||!isoOk(i.date))return null;
+  const reports=repList();
+  const matches=state.items.filter(x=>{
+    if(!isTripEnd(x)||+x.created>end||+x.created>=(i.created||0))return false;
+    const r=reports.find(r=>r.at===+x.created), to=r?.to||tripEndDay(x);
+    if(i.date>to||(!endDay&&i.date===to))return false;
+    const prev=x.tripPrev, from=r?.begun||(+prev?.tripBegun>0?anchorDay({at:+prev.tripBegun}):r?.from);
+    if(from&&i.date<from)return false;
+    return !+prev?.tripEnd||i.date>anchorDay({at:+prev.tripEnd})||i.date===from;
+  });
+  // Older copies can have no report or previous boundary. Choose the first
+  // closing after the record, never the latest just because it is the latest.
+  return matches.sort((a,b)=>a.created-b.created)[0]||null;
 }
 /* trip money coming now may be for the last trip, ended with his own money put in («Добавлено на командировку») — often closed before its money came.
    px: that result record, or null; p0: surely for it — that trip had no trip money at all (closed with nothing come), and nothing goes on since.
@@ -3789,9 +3799,16 @@ function tripReport(at,left){
 }
 /* a record of an ended trip saved, changed or deleted after it ended (its result x moves): that trip's report follows in the same write —
    a taken out of it, b put in; what was spent by category, the money that came, the result, the partner's loan dl saved with b, dd deleted with a */
+function reportIndex(rs,at){
+  if(!Array.isArray(rs))return -1;
+  let best=-1, distance=5001;
+  rs.forEach((r,j)=>{if(!repClean(r))return;const delta=Math.abs(+r.at-at);
+    if(delta<distance){best=j;distance=delta}});
+  return best;
+}
 function repFix(o,x,a,b,dl,dd){
-  const rs=o.settings().tripReports, k=Array.isArray(rs)?rs.findIndex(r=>repClean(r)&&Math.abs((+r.at||0)-(x.created||0))<=5000):-1;if(k<0) return;
-  const r=repClean(rs[k]), tv=i=>i?tripVal(i):0;
+  const rs=o.settings().tripReports, k=reportIndex(rs,x.created);if(k<0) return;
+  const r=repClean(rs[k]), tv=i=>i&&(!i.pastTrip||tripClosed(i))?tripVal(i):0;
   const mv=(i,s)=>{if(!i||!isTrip(i))return;const v=s*(+i.amount||0);
     if(isBack(i)){r.back=r2((+r.back||0)+v);if(r.back<0.005)delete r.back}
     else if(typeOf(i)==='in')r.allow=r2((+r.allow||0)+v);else if(typeOf(i)==='out'){const c=catOf(i.cat).id, e=r.cats.find(z=>z[0]===c);if(e)e[1]=r2(e[1]+v);else r.cats.push([c,r2(v)])}};
@@ -3809,7 +3826,7 @@ function repFix(o,x,a,b,dl,dd){
    its own, «Итог исправлен вручную» — the report kept the old result, and the difference turned up later as «Поправка при сверке»,
    though no balance was typed. Counted from what the report says, so a result fixed before this was kept is taken in too */
 function repHand(o,a,b){
-  const rs=o.settings().tripReports, k=Array.isArray(rs)?rs.findIndex(r=>repClean(r)&&Math.abs((+r.at||0)-(a.created||0))<=5000):-1;if(k<0) return;
+  const rs=o.settings().tripReports, k=reportIndex(rs,a.created);if(k<0) return;
   const r=repClean(rs[k]), L=closeAfter(b,0), d=r2(L-(+r.left||0));if(Math.abs(d)<0.005) return;
   r.left=L;r.hand=r2((+r.hand||0)+d);if(Math.abs(r.hand)<0.005)delete r.hand;
   o.patchSettings({tripReports:rs.map((y,j)=>j===k?r:y)});
@@ -5514,6 +5531,19 @@ function catOpts(type,scope,sel){
   return (on?'':'<option value="" selected disabled>Выберите</option>')+pool.filter(c=>c.g!=='sep').sort((a,b)=>!!a.custom-!!b.custom).map(o).join('')
     +(sep.length?`<optgroup label="${esc(GH.sep)}">${[...SEP_ORDER,...sep.map(c=>c.id)].filter((id,n,a)=>a.indexOf(id)===n&&sep.some(c=>c.id===id)).map(id=>o(CAT[id])).join('')}</optgroup>`:'');
 }
+function tripEditNotice(i,lock){
+    /* the trip this record belongs to has ended (or, for a personal record, the one it would go to as «Командировка»): its result is a record
+       of its own — offered to follow the change, into that trip and out of it alike; for a personal record shown once «Командировка» is chosen.
+       A personal record saved after the last trip ended but dated before that day goes to that trip as a new one dated back does (pastTripOf) */
+    const tc=tripClosed(i), it=!tc&&!lock&&!isTrip(i)?{...i,scope:'trip'}:null, px=it&&pastTripOf(it,1), tin=it?tripClosed(px?{...it,pastTrip:px.created||0}:it):null, x=tc||tin;
+    const th=tin?' data-tin hidden':'';
+    /* dated the very day that trip ended: it may be that trip's or the next one's — the box decides which (ticked: into the ended one, its
+       result follows; not ticked: the next trip, as it always went) */
+    const sd=!!px&&!!tin&&i.date===tripEndDay(px);
+    if(!x)return '';
+    return sd?`<p class="full ewarn"${th}>Командировка закончилась в этот же день, её итог — ${closeTxt(closeAfter(x,0))}. С галочкой запись войдёт в неё, без галочки — в следующую командировку.</p><label class="full echk"${th}><input type="checkbox" name="tadj" checked>В закончившуюся командировку, поправить её итог</label>`
+      :`<p class="full ewarn"${th}>${tc?'Эта командировка уже закончилась':'Запись попадёт в командировку, которая уже закончилась'} (${dayText(tripEndDay(x))}), её итог — ${closeTxt(closeAfter(x,0))}.</p><label class="full echk"${th}><input type="checkbox" name="tadj" checked>Поправить итог на разницу</label>`;
+}
 function editRow(i){
   const t=typeOf(i), opt=(list,sel)=>list.map(([v,n])=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(n)}</option>`).join('');
   let f=`<label>Сумма<input name="amount" class="num" inputmode="decimal" value="${vIn(+i.amount||0)}" autocomplete="off"></label><label>Дата<input name="date" type="date" max="${esc(i.date>iso(now)?i.date:iso(now))}" value="${esc(i.date)}"></label>`;
@@ -5534,16 +5564,7 @@ function editRow(i){
       <label class="full" data-lbl ${cur.custom?'':'hidden'}><span data-lblt>${t==='in'?'Что за доход':'На что потратили'}</span><input name="label" value="${esc(i.label||'')}" maxlength="40"></label>
       <label class="full">Комментарий<input name="note" value="${esc(i.note||'')}" maxlength="80"></label>
       ${lock||pd?'':`<label class="full evsw pswitch"${evCan(sc,cur.id)?'':' hidden'}><span>Повторять каждый месяц</span><input type="checkbox" role="switch" name="ev"${evOf(i)?' checked':''}><i aria-hidden="true"></i></label><small class="full evh" hidden></small>`}`;
-    /* the trip this record belongs to has ended (or, for a personal record, the one it would go to as «Командировка»): its result is a record
-       of its own — offered to follow the change, into that trip and out of it alike; for a personal record shown once «Командировка» is chosen.
-       A personal record saved after the last trip ended but dated before that day goes to that trip as a new one dated back does (pastTripOf) */
-    const tc=tripClosed(i), it=!tc&&!lock&&!isTrip(i)?{...i,scope:'trip'}:null, px=it&&pastTripOf(it,1), tin=it?tripClosed(px?{...it,pastTrip:px.created||0}:it):null, x=tc||tin;
-    const th=tin?' data-tin hidden':'';
-    /* dated the very day that trip ended: it may be that trip's or the next one's — the box decides which (ticked: into the ended one, its
-       result follows; not ticked: the next trip, as it always went) */
-    const sd=!!px&&!!tin&&i.date===anchorDay({at:+state.settings.tripEnd||0});
-    if(x) f+=sd?`<p class="full ewarn"${th}>Командировка закончилась в этот же день, её итог — ${closeTxt(closeAfter(x,0))}. С галочкой запись войдёт в неё, без галочки — в следующую командировку.</p><label class="full echk"${th}><input type="checkbox" name="tadj" checked>В закончившуюся командировку, поправить её итог</label>`
-      :`<p class="full ewarn"${th}>${tc?'Эта командировка уже закончилась':'Запись попадёт в командировку, которая уже закончилась'}: её итог — ${closeTxt(closeAfter(x,0))}.</p><label class="full echk"${th}><input type="checkbox" name="tadj" checked>Поправить итог на разницу</label>`;
+    f+=tripEditNotice(i,lock);
   }
   return `<form class="item-edit" data-edit="${esc(i.id)}"${t==='in'||t==='out'?` data-et="${t}" data-es="${isTrip(i)?'trip':'own'}" data-c0="${catOf(i.cat).id}"`:''} novalidate>${f}<p class="err full" role="alert" hidden></p>
     <div class="row full"><button class="primary" type="submit">Сохранить</button><button class="linkbtn" type="button" data-ecancel>Отмена</button><button class="del" type="button" data-id="${esc(i.id)}">Удалить</button></div></form>`;
@@ -5587,6 +5608,17 @@ function bindEdits(root){
   root.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{fresh();state.editItem=b.dataset.open;render()});
   root.querySelectorAll('form[data-edit]').forEach(f=>{
     const cat=f.elements.cat, lbl=f.querySelector('[data-lbl]');
+    if(cat&&!cat.disabled)f.elements.date.addEventListener('change',()=>{
+      const i=state.items.find(x=>x.id===f.dataset.edit);
+      if(!i||isTrip(i)||!isoOk(f.elements.date.value))return;
+      // Refresh the proposed trip and its checkbox when the date changes in this form.
+      const template=document.createElement('template');
+      template.innerHTML=tripEditNotice({...i,date:f.elements.date.value},false);
+      f.querySelectorAll('[data-tin]').forEach(x=>x.remove());
+      template.content.querySelectorAll('[data-tin]').forEach(x=>{
+        x.hidden=f.dataset.es!=='trip';f.querySelector('.err').before(x);
+      });
+    });
     if(cat) cat.onchange=()=>{lbl.hidden=!CAT[cat.value]?.custom;lbl.querySelector('[data-lblt]').textContent=f.dataset.et==='in'?'Что за доход':'На что потратили'};
     /* Расход/Доход, Личное/Командировка: the category list follows */
     f.querySelectorAll('[data-et],[data-es]').forEach(b=>b.onclick=()=>{if(b.dataset.et)f.dataset.et=b.dataset.et;else f.dataset.es=b.dataset.es;
@@ -5648,9 +5680,9 @@ function bindEdits(root){
          right here) it is not taken out of the trip going on with no change to the ended one's result. Back to «Личное» — it leaves it */
       const px=!isTrip(i)&&isTrip({...i,...p})?pastTripOf({...i,...p},1):null, pv=px&&{...i,...p,pastTrip:px.created||0}, tb=E.tadj&&!E.tadj.closest('[hidden]');
       /* dated the day that trip ended: into it only when he was asked and left the box ticked — else it goes to the next trip, as before */
-      const sd=!!px&&p.date===anchorDay({at:+state.settings.tripEnd||0});
+      const sd=!!px&&p.date===tripEndDay(px);
       if(pv&&(sd?tb&&E.tadj.checked:tb||!tripClosed(pv))) p.pastTrip=pv.pastTrip;else if(i.pastTrip&&!isTrip({...i,...p})) p.pastTrip=undefined;
-      const pn=p.pastTrip&&!i.pastTrip?` · вошла в прошлую командировку (закончилась ${dayText(anchorDay({at:+state.settings.tripEnd}))})`:'';
+      const pn=px&&p.pastTrip&&!i.pastTrip?` · вошла в прошлую командировку (закончилась ${dayText(tripEndDay(px))})`:'';
       /* a record of an ended trip, or one moved into it or out of it (Личное ↔ Командировка): that trip's result moves by what the trip money
          changed by (if he leaves the box ticked) — into the trip and back out again leaves the result as it was */
       const ni={...i,...p}, ta=E.tadj?.checked, tco=ta?tripClosed(i):null, tcn=ta?tripClosed(ni):null;
@@ -5673,6 +5705,10 @@ function bindEdits(root){
       try{const tn=await store.batch(o=>{o.update(i.id,p);if(evNew||evOff)o.patchSettings({every:[...evList(o.settings()).filter(x=>x.id!==(ev0?.id||p.ev)),...(evNew?[evNew]:[])]});brokerFix(o,i,{...i,...p});if(TRIP_END.includes(catOf(i.cat).id))repHand(o,i,{...i,...p});if(dp)o.updateDebt(d.id,dp);if(zx)o.patchSettings({zakat:zx.z});if(lp){if(L)o.update(L.id,lp);o.updateDebt(pd.id,{date:p.date})}
           /* «Заплатил и за напарника» moved out of an ended trip (to «Личное») or back into it: the partner's loan leaves that trip's report or
              comes back with the record — it stayed there as «Напарник должен», though the expense was no longer the trip's */
+          if(!tco&&!tcn&&(i.pastTrip||ni.pastTrip)&&!tripClosed(i)&&!tripClosed(ni)){
+            const x=tripResult(+(i.pastTrip||ni.pastTrip));
+            if(x)repFix(o,x,i,ni);
+          }
           tfx.forEach(([x,,a,b])=>{const da=a&&!b?ptDebt(a):null, db=b&&!a?ptDebt(b):null;
             repFix(o,x,a,b,db&&{id:db.id,name:db.name,amount:+db.amount||0,returned:+db.returned||0,left:debtLeft(db)},da)});
         return tfx.filter(([,td])=>Math.abs(td)>=0.005).map(([x,td])=>' · итог командировки теперь '+tripCloseFix(o,x,td)).join('')});
@@ -5792,16 +5828,16 @@ const delItem=async(id,keep)=>{const it=state.items.find(i=>i.id===id), d=it&&re
   /* a deleted return: the «закят с долга» it brought goes too — the debt is open again, its zakat comes with the next return */
   const zx=d&&dp&&typeof dp==='object'?zxFix(it,0):null, zk0=zLedger(zset()).owed;
   /* a record of an ended trip: the trip result follows; the latest «Командировка закончилась» record: that trip goes on again */
-  const tc=it&&tripClosed(it), tc0=tc&&{...tc}, tp=it&&tripEndPrev(it), s0={tripStart:state.settings.tripStart||null,tripEnd:+state.settings.tripEnd||0,tripBegun:tripOn()||null}, rp0=state.settings.tripReports;
+  const tc=it&&tripClosed(it), report=tc||(it?.pastTrip&&tripResult(+it.pastTrip)), tc0=tc&&{...tc}, tp=it&&tripEndPrev(it), s0={tripStart:state.settings.tripStart||null,tripEnd:+state.settings.tripEnd||0,tripBegun:tripOn()||null}, rp0=state.settings.tripReports;
   /* paid for the partner too: his loan and all its records (the loan, returns, садака) go with it, as delDebt takes them; keep — «Только трату» */
   const pd=!keep&&it?ptDebt(it):null, pr=pd?debtRecs(pd):[], pz=pd?debtZx(pd):[], js=x=>JSON.stringify(x);
   /* the record, its debt and its trip — one write; the trip going on again has no report any more */
   const ev=it&&!evMates(it).length?evOf(it):null, evBack=o=>o.patchSettings({every:[...evList(o.settings()).filter(x=>x.id!==ev.id),ev]});
   const tn=await store.batch(o=>{o.remove(id);endDel(o,it);if(ev)o.patchSettings({every:evList(o.settings()).filter(x=>x.id!==ev.id)});if(dp&&typeof dp==='object')o.updateDebt(d.id,dp);if(zx)o.patchSettings({zakat:zx.z});
     if(pd){o.removeDebt(pd.id,pr.map(i=>i.id));if(pz.length){const z=o.settings().zakat||{};o.patchSettings({zakat:{...z,extra:(z.extra||[]).filter(x=>x.debt!==pd.id)}})}}
-    if(tp){tripReopen(o,tp);o.patchSettings({tripReports:repList().filter(r=>Math.abs((+r.at||0)-(it.created||0))>5000)})}if(tc)repFix(o,tc,it,null,null,pd);return tc?' · итог командировки теперь '+tripCloseFix(o,tc,r2(-tripVal(it))):''});
+    if(tp){tripReopen(o,tp);o.patchSettings({tripReports:repList().filter(r=>Math.abs((+r.at||0)-(it.created||0))>5000)})}if(report)repFix(o,report,it,null,null,pd);return tc?' · итог командировки теперь '+tripCloseFix(o,tc,r2(-tripVal(it))):''});
   const zn=(zx?` · закят ${zxWhat(it)} (${money(+zx.x.amount||0)}) снят`:'')+(pz.length?` · закят с долга (${money(r2(sum(pz)))}) снят`:'')+zkMoved(zk0);
-  return it?[()=>store.batch(o=>{o.restore(it);endDel(o,it,1);if(ev)evBack(o);if(d0)o.updateDebt(d.id,d0);if(tc0)closeBack(o,tc0);if(tp)tripReopen(o,s0);if(tp||tc0)o.patchSettings({tripReports:rp0});
+  return it?[()=>store.batch(o=>{o.restore(it);endDel(o,it,1);if(ev)evBack(o);if(d0)o.updateDebt(d.id,d0);if(tc0)closeBack(o,tc0);if(tp)tripReopen(o,s0);if(tp||report)o.patchSettings({tripReports:rp0});
       if(zx){const z=zset();if(zxOf(it,z)<0)o.patchSettings({zakat:{...z,extra:[...(z.extra||[]),zx.x]}})}
       if(pd){o.restoreDebt(pd,pr);if(pz.length){const z=o.settings().zakat||{}, e=z.extra||[];o.patchSettings({zakat:{...z,extra:[...e,...pz.filter(x=>!e.some(y=>js(y)===js(x)))]}})}}}),
     'Запись удалена'+(ev?' · больше не повторяется':'')+(dp&&typeof dp==='object'?debtNote({...d,...dp}):'')+(pd?` · долг удалён вместе с записями: ${pd.name} — ${money(+pd.amount||0)}`:'')+zn+tn+(tp?' · командировка снова идёт':'')]:null};
@@ -7233,7 +7269,19 @@ function stepAcc(){
   const two=p.type==='out'&&p.scope==='trip', pn=state.settings.partnerName;
   if(two&&!p.pt) p.pt={on:false,name:typeof pn==='string'?pn:'',part:vIn(r2(p.amount/2))};
   const pt=two?p.pt:null;
-  $('sheetBody').innerHTML=accPicker('accGo','Записать',(pt?`<div class="pt"><button type="button" class="pswitch" id="ptOn" role="switch" aria-checked="${pt.on}" aria-labelledby="ptOnT"><span id="ptOnT">Заплатил и за напарника</span><i aria-hidden="true"></i></button>
+  // Only backdated trip entries need a choice. In gaps between trips ask explicitly.
+  const ends=p.scope==='trip'&&p.date<anchorDay({at:+state.settings.tripEnd||0})?
+    state.items.filter(x=>isTripEnd(x)&&+x.created<=+state.settings.tripEnd&&tripEndDay(x)>=p.date).sort((a,b)=>a.created-b.created):[];
+  const target=ends.length&&pastTripOf({...p,created:Date.now()});
+  const tripLabel=x=>{
+    const d=new Date(+x.created);
+    const date=tripEndDay(x);
+    return 'До '+date.split('-').reverse().join('.')+' · '+pad(d.getHours())+':'+pad(d.getMinutes());
+  };
+  const choice=ends.length?`<label>Командировка<select id="tripChoice">${target?'':'<option value="">Выберите поездку</option>'}
+    ${ends.map(x=>`<option value="${+x.created}"${x===target?' selected':''}>${tripLabel(x)}</option>`).join('')}
+    <option value="0">Текущая командировка</option></select></label>`:'';
+  $('sheetBody').innerHTML=accPicker('accGo','Записать',choice+(pt?`<div class="pt"><button type="button" class="pswitch" id="ptOn" role="switch" aria-checked="${pt.on}" aria-labelledby="ptOnT"><span id="ptOnT">Заплатил и за напарника</span><i aria-hidden="true"></i></button>
     <div class="ptwo" id="ptBox"${pt.on?'':' hidden'}><label>Имя напарника<input id="ptName" maxlength="60" autocomplete="off" enterkeyhint="next" value="${esc(pt.name)}" aria-describedby="ptErr"></label>
     <label>Его часть, ₽<input id="ptPart" class="num" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${esc(pt.part)}" aria-describedby="ptErr ptHint"></label>
     <p class="err" role="alert" id="ptErr" hidden></p><p class="phint" id="ptHint"></p></div></div>`:'')
@@ -7251,11 +7299,12 @@ function stepAcc(){
   const NAME_ERR='Впишите имя напарника.', er=pt&&$('ptErr'), hint=pt&&$('ptHint'), say1=t=>{er.textContent=t;er.hidden=!t;hint.hidden=!!t||!hint.textContent};
   const rf=bindAccPicker('accGo',acc=>{const v=pt?.on?part():null;
       return !pt?.on?`Записать ${sign}${money(p.amount)} · ${ACC_NAME[acc]}`:v?`Записать −${money(r2(p.amount-v))} · ${ACC_NAME[acc]} · + долг ${money(v)}`:`Записать · ${ACC_NAME[acc]}`},
-    acc=>saveEntry(acc,{note:nn?'':$('accNote').value.trim(),partner:pt?.on?{name:pt.name.trim(),part:part()}:null,past:p.past,keepForm:p.fromTrip}),
+    acc=>saveEntry(acc,{note:nn?'':$('accNote').value.trim(),partner:pt?.on?{name:pt.name.trim(),part:part()}:null,past:p.past,tripChoice:choice?+$('tripChoice').value:undefined,keepForm:p.fromTrip}),
     /* more than the account holds is asked about the whole sum: his part and the partner's both leave it */
     acc=>p.type==='out'&&!inAnchor({date:p.date,created:Date.now()},(state.settings.wallets||{})[acc])?p.amount:0,
     ()=>!pt?.on||!!part(),
-    ()=>{if(!pt?.on||pt.name.trim())return false;
+    ()=>{if(choice&&!$('tripChoice').value){toast('Выберите командировку');$('tripChoice').focus();return true}
+      if(!pt?.on||pt.name.trim())return false;
       say1(NAME_ERR);$('ptName').setAttribute('aria-invalid',true);$('ptName').focus({preventScroll:true});return true},true);
   if(!pt) return;
   /* the part is said as soon as it doesn't read (the button waits for it); the name only on «Записать» — typing it takes that away */
@@ -7344,15 +7393,17 @@ async function saveEntry(acc,opt={}){
   if(label&&!asTr) rec.label=label;
   /* forgotten till the trip ended (dated before that day): it goes to that trip, and the trip's result follows — in the same write.
      opt.past: trip money that came for the last trip (afterCat, lateTrip) — taken only when that trip's result is found, else it would belong to no trip */
-  const px=pastTripOf(rec)||(opt.past&&tripClosed({...rec,pastTrip:opt.past.created||0})?opt.past:null);if(px) rec.pastTrip=px.created||0;
-  const tc=px&&tripClosed(rec), tc0=tc&&{...tc}, ed=px?dayText(anchorDay({at:+state.settings.tripEnd})):'', pst=px?.tripPrev?.tripStart;
+  const px=opt.tripChoice!==undefined?tripResult(opt.tripChoice):pastTripOf(rec)||(opt.past&&tripClosed({...rec,pastTrip:opt.past.created||0})?opt.past:null);
+  if(opt.tripChoice&&(!px||+px.created>+state.settings.tripEnd)){toast('Поездка изменилась. Выберите командировку заново.');return}
+  if(px)rec.pastTrip=+px.created;
+  const tc=px&&tripClosed(rec), tc0=tc&&{...tc}, ed=px?dayText(tripEndDay(px)):'', pst=px?.tripPrev?.tripStart;
   $('sheetBody').querySelectorAll('button').forEach(b=>b.disabled=true);
   try{
     const [id,tn,did,rid]=await store.batch(o=>{const r=[o.add(rec),tc?tripCloseFix(o,tc,tripVal(rec)):''];
       /* the partner's part: a debt in «Мне должны» (trip:1 — paid on a trip) and its «Дал в долг» from the same account; his name is remembered */
       const did=pt?o.addDebt({name:pt.name,amount:pt.part,returned:0,date:p.date,note:'командировка: '+(label||CAT[cat].name),trip:1,created:rec.created}):null;
       /* that ended trip's report: his part, the partner's loan and the new result */
-      if(tc) repFix(o,tc,null,rec,did&&{id:did,name:pt.name,amount:pt.part});if(!pt)return r;
+      if(px) repFix(o,px,null,rec,did&&{id:did,name:pt.name,amount:pt.part});if(!pt)return r;
       const rid=o.add({type:'debt',dir:'out',amount:pt.part,acc,date:p.date,label:'Дал в долг: '+pt.name,debt:did,created:rec.created});
       o.patchSettings({partnerName:pt.name});return [...r,did,rid]});
     closeSheet();
@@ -7371,7 +7422,7 @@ async function saveEntry(acc,opt={}){
     const tq=px?` · вошла в прошлую командировку (закончилась ${ed})`+(tc?`, её итог теперь ${tn}`:pst?` — уже в её остатке от ${dayText(anchorDay(pst))}`:''):'';
     /* «Отменить»: the record, the partner's debt and its record — all at once (and the name remembered before) */
     toast(`${what}${asTr?'':' · '+(WNAME[acc]||'')}`+(pt?` · ${pt.name} — долг ${money(pt.part)}`:'')+dn+zn+tq+heldNote(rec),
-      id?()=>store.batch(o=>{o.remove(id);if(did){o.removeDebt(did,[rid]);o.patchSettings({partnerName:pn0})}if(tc0){closeBack(o,tc0);o.patchSettings({tripReports:rp0})}}):null,0,away?['Показать',()=>showMonth(p.date)]:null);
+      id?()=>store.batch(o=>{o.remove(id);if(did){o.removeDebt(did,[rid]);o.patchSettings({partnerName:pn0})}if(tc0)closeBack(o,tc0);if(px)o.patchSettings({tripReports:rp0})}):null,0,away?['Показать',()=>showMonth(p.date)]:null);
   /* not saved: the sheet stays, and says why right above «Записать» */
   }catch(x){$('sheetBody').querySelectorAll('button').forEach(b=>b.disabled=false);const w=$('sheetBody').querySelector('.accwarn');if(w&&!$('sheet').hidden){w.textContent=saveErr(x);w.hidden=false}else toast(saveErr(x))}
 }

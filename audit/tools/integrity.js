@@ -63,7 +63,10 @@ module.exports = {
     const tripReports=items.map(x=>({from:x.date.slice(0,8)+'01',to:x.date,at:x.created,cats:[],left:x.amount,allow:x.amount}));
     await store.replaceAll({items,settings:{tripEnd:at(1),tripStart:st(1),tripReports,brokerPct:10}});
     state.pend={type:'out',scope:'trip',amount:900,cat:'t_grocery',date:'2026-10-08'};
-    await saveEntry('sber',{note:''});
+    stepAcc();
+    if(+$('tripChoice')?.value!==at(0))return false;
+    $('sheetBody').querySelector('[data-acc="sber"]').click();$('accGo').click();
+    await new Promise(resolve=>setTimeout(resolve,150));
     const result=()=>[state.items[0].amount,state.items[1].amount,...repList().map(r=>r.left),brokerOwed()].join();
     if(result()!=='4100,100,4100,100,420'||state.items[2].pastTrip!==at(0))return false;
     await $('toast').querySelector('[data-u]').onclick();
