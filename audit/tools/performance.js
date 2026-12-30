@@ -22,7 +22,13 @@ function seed(n,stress){
     if(i%13===0)return {...rec,type:'in',cat:'salary',acc:'sber',amount:25000.05};
     return {...rec,type:'out',cat:['taxi','grocery','lunch','family','fuel'][i%5],acc:i%3?'sber':'pocket'};
   });
-  return JSON.stringify({items,debts:[],settings:{budget:30000,limitSet:true,lastBackup:today,brokerPct:10}});
+  const settings={budget:30000,limitSet:true,lastBackup:today,brokerPct:10};
+  if(process.env.WALLETS){
+    const at=Date.parse('2023-01-01T10:00:00+03:00');
+    settings.wallets=Object.fromEntries(['sber','tbank','broker','pocket'].map(id=>[id,{amount:300000,at,day:'2023-01-01'}]));
+    settings.zakat={start:'2026-03-01',paidFrom:'2026-03-01',metal:'silver',price:100,priceAt:today};
+  }
+  return JSON.stringify({items,debts:[],settings});
 }
 async function run(browser,n,stress,width){
   const ctx=await browser.newContext({serviceWorkers:'block',timezoneId:'Europe/Moscow',viewport:{width,height:width===390?844:900},isMobile:width===390,hasTouch:width===390,reducedMotion:'reduce'});
@@ -34,6 +40,7 @@ async function run(browser,n,stress,width){
     await page.goto(url+'seed');
     const data=seed(n,stress);
     const m={n,stress,chars:data.length};
+    if(process.env.WALLETS)m.wallets=true;
     m.seed=await page.evaluate(d=>{const t=performance.now();try{localStorage.setItem('expenses-v1',d)}catch(e){if(e.name==='QuotaExceededError')return null;throw e}return performance.now()-t},data);
     if(m.seed===null)return {...m,quota:true};
     await page.addInitScript(t=>{const D=Date;window.Date=class extends D{constructor(...a){super(...(a.length?a:[t]))}static now(){return t}}},today);
@@ -93,7 +100,7 @@ async function run(browser,n,stress,width){
   const b=await chromium.launch(process.env.CHROME?{executablePath:process.env.CHROME}:{channel:'chrome'});
   try{
     console.error(b.version());
-    if(process.env.SHOTS){for(const w of [390,1440])await run(b,100,true,w);return}
+    if(process.env.SHOTS){for(const w of [390,1440])await run(b,Number(process.env.SHOT_SIZE||100),true,w);return}
     for(let i=0;i<Number(process.env.RUNS||3);i++)for(const n of (process.env.SIZES||'100,1000,5000,10000,50000').split(',').map(Number))
       for(const stress of [false,true])console.log(JSON.stringify(await run(b,n,stress,390)));
   }finally{await b.close()}
