@@ -3474,7 +3474,10 @@ function render(){
   /* one part that fails to draw (damaged saved data) doesn't leave the other tabs at «Загружаю…» */
   try{applyAccs()}catch(e){console.error(e)}
   try{applyCats()}catch(e){console.error(e)}
-  for(const f of [renderTabs,renderSys,scopeFollow,renderLedger,renderDebts,renderSets,renderYear]) try{f()}catch(e){console.error(e)}
+  const views=[renderTabs,renderSys,scopeFollow,renderLedger];
+  if(state.tab==='money'||state.recon||state.xferOpen||state.accSet||document.querySelector('#viewMoney .wmodal:not([hidden])'))views.push(renderWallets);
+  if(state.tab==='debts'||state.openDebt||state.openOwe||document.querySelector('#viewDebts .wmodal:not([hidden])'))views.push(renderDebts);
+  for(const f of [...views,renderSets,renderYear]) try{f()}catch(e){console.error(e)}
   try{renderItemEditor()}catch(e){console.error(e)}
   if(fo&&fo!==document.body&&!fo.isConnected){const n=refind(fo);if(n&&n.getClientRects().length)n.focus({preventScroll:true})}
   /* held: where the tap left it — after the redraw and whatever its handler brought into view right after (inView; the top is not that) */
@@ -3544,7 +3547,6 @@ function renderLedger(){
     const ok=id=>id!=='broker'&&WALLETS.some(w=>w.id===id),
       last=state.items.filter(i=>typeOf(i)==='tr'&&i.to==='broker'&&ok(i.from)).reduce((m,i)=>!m||i.date>m.date||i.date===m.date&&(+i.created||0)>(+m.created||0)?i:m,null);
     state.xfer={from:last?.from||(WALLETS.find(w=>w.g==='card'&&ok(w.id))||WALLETS.find(w=>ok(w.id)))?.id||'',to:'broker',amount:vIn(v)};state.xferOpen=true;render();$('xForm')?.scrollIntoView?.({block:'center'})};
-  renderWallets();
   renderBreakdown(out,inc,tripShown().outs);
   renderMonthViews(items);
 }

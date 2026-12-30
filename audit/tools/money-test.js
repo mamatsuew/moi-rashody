@@ -110,7 +110,8 @@ const ACCOUNTS = [
   ['перевод 60 000 при 50 000 на Сбере: предупреждение «будет −10 000»', AS([]), { overAfter: -10000 }],
   ['сверка: на Сбере на самом деле 48 765,43 → «Записать как неучтённую трату» 1 234,57', AS([]), { sberAfter: 48765.43, recon: ['out', 1234.57, 'other'] }, 'recon']
 ];
-const AGOT = `const num=s=>+String(s).replace(/[^\\d,−-]/g,'').replace('−','-').replace(',','.'), n=state.items.find(i=>i.label==='Неучтённое'),
+// «Деньги» теперь наполняется при показе. Считываем итог с открытой вкладки.
+const AGOT = `setTab('money');const num=s=>+String(s).replace(/[^\\d,−-]/g,'').replace('−','-').replace(',','.'), n=state.items.find(i=>i.label==='Неучтённое'),
     o=overdraw({type:'transfer',from:'sber',to:'tbank',amount:60000,date:'2026-11-20',created:Date.now()});
   return {sber:walletValue('sber'),tbank:walletValue('tbank'),broker:walletValue('broker'),piggy:walletValue('piggy'),income:num($('incomeTotal')._full),spent:num($('allOut')._full),
     inLimit:num($('limitSpent').textContent),owed:brokerOwed(),total:num($('moneyTotal').textContent),overAfter:o?o.after:null,sberAfter:walletValue('sber'),recon:n?[n.type,n.amount,n.cat]:null}`;
@@ -281,7 +282,7 @@ const SECTS = [
     { show: [false, null], bhid: true, btiles: [] }, BK + `$('wipeBtn').click();await w(700);$('wipeBtn').click();await w(900);`]
 ];
 const SECTACT = a => `const w=t=>new Promise(f=>setTimeout(f,t)), r=window.__r={};${a}r.toast=r.toast??($('toast').hidden?'':$('toast').querySelector('span')?.textContent);return 1`;
-const SECTGOT = `const r=window.__r||{}, s=state.settings, v=id=>$(id)._full??$(id).textContent, num=s=>+String(s).replace(/[^\\d,−-]/g,'').replace('−','-').replace(',','.');
+const SECTGOT = `setTab('money');const r=window.__r||{}, s=state.settings, v=id=>$(id)._full??$(id).textContent, num=s=>+String(s).replace(/[^\\d,−-]/g,'').replace('−','-').replace(',','.');
   return {...r,inLimit:num(v('limitSpent')),left:num(v('total')),brokerOwed:brokerOwed(),plate:$('alerts').textContent.includes('Не отложено на брокерский счёт'),
     box:!$('brokerBox').parentElement.hidden,seg:document.querySelector('[data-svb="broker"]').textContent,zline:!$('zakatLine').hidden,
     years:(zset().years||[]).map(x=>x.amount),show:[s.showBroker??null,s.showZakat??null],allow:s.tripAllow??null,trips:s.showTrips??null,
