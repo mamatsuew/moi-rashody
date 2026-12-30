@@ -3234,7 +3234,7 @@ function keepOuter(){
 /* only the changed keys are written, on top of what is stored now; if the browser refuses, the screen goes back by itself */
 /* quiet: the caller's window stays open and says why in its own line (role=alert) — no second, same message under it */
 async function saveSettings(patch,quiet){
-  state.settings={...state.settings,...patch};render();
+  // patchSettings synchronously notifies the subscriber with the saved or restored snapshot.
   try{await store.patchSettings(patch);return true}catch(e){if(e?.code==='gen'||e?.code==='outer')throw e;saveSettings.err=e;if(!quiet)toast(saveErr(e));return false}
 }
 const saveErr=x=>x?.code==='quota_exceeded'?'Не сохранилось: память браузера заполнена или недоступна. Скачайте резервную копию.':'Не получилось сохранить. Попробуйте ещё раз.';
@@ -7558,8 +7558,9 @@ async function saveEntry(acc,opt={}){
       $('date').value=iso(now);dateTouched=false;dateLabel();$('formErr').hidden=true}
     /* a trip marked as begun: the next expense starts on «Командировка» again — «Личное» was for that one record */
     if(!opt.keepForm&&state.scopeDef==='trip'&&state.type==='out')state.scope='trip';
-    if(label&&!asTr&&tileWant({cat,name:label})) state.tileOffer={cat,name:label};
-    renderChips();render();
+    // The store subscriber has drawn the new balances. Only a new tile offer changes the alerts.
+    renderChips();
+    if(label&&!asTr&&tileWant({cat,name:label})){state.tileOffer={cat,name:label};render()}
     const dn=p.date===iso(now)?'':relDay(p.date)==='вчера'?' · вчера':' · за '+relDay(p.date), away=p.date.slice(0,7)!==iso(now).slice(0,7);
     /* zakat dated before the app started counting it goes to no year */
     const zf=zset().paidFrom, zn=type==='out'&&cat==='zakat'&&zf&&p.date<zf?` · раньше начала учёта закята (${gDate(zf)}) — не засчитана`:'';
