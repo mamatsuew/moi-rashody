@@ -3544,7 +3544,7 @@ function renderLedger(){
     state.xfer={from:last?.from||(WALLETS.find(w=>w.g==='card'&&ok(w.id))||WALLETS.find(w=>ok(w.id)))?.id||'',to:'broker',amount:vIn(v)};state.xferOpen=true;render();$('xForm')?.scrollIntoView?.({block:'center'})};
   renderWallets();
   renderBreakdown(out,inc,tripShown().outs);
-  renderList(items);
+  renderMonthViews(items);
 }
 
 /* the three month sums share one line: the same font for all three — 16px, a bit smaller only while the text of one doesn't fit its column.
@@ -6026,12 +6026,16 @@ $('findQ').addEventListener('input',e=>{if(state.find===null||state.find===e.tar
 $('findQ').addEventListener('keydown',e=>{if(e.key==='Escape')$('findClose').onclick()});
 /* the month's records the list was last drawn from: the one beside it (histPeek) is drawn from them too */
 let histItems=[];
-function renderList(items){
-  renderRecent();
-  renderCompare();
+function renderMonthViews(items){
+  if(state.tab==='ledger')renderRecent();
+  if(state.tab==='stats')renderCompare();
   $('hTitle').textContent=$('sTitle').textContent=monthLbl();
   $('hNext').disabled=$('sNext').disabled=!canNext();
   if(!tripsOn())state.scopeFilter='';$('scopeFilter').hidden=!tripsOn();
+  // Keep the outgoing panel intact while it fades. Rebuild before showing it again.
+  if(state.tab==='history')renderList(items);
+}
+function renderList(items){
   const list=$('list'), af=state.accFilter||null, sf=state.scopeFilter||'';histItems=items;
   /* made once, then only marked: its capsule (.sv-cap) glides from button to button (segCap) */
   const sfx=$('scopeFilter');if(!sfx.querySelector('[data-sf]'))sfx.innerHTML='<span class="sv-cap" aria-hidden="true"></span>'+SF.map(([v,n])=>`<button type="button" data-sf="${v}">${n}</button>`).join('');
