@@ -698,6 +698,8 @@ input.num::placeholder{font-family:var(--f-body)}
 /* the sum keeps its line while there is room; on a very narrow screen it breaks rather than push the row off the screen */
 .item{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,auto);gap:10px;align-items:center;padding-block:6px;border-bottom:1px solid var(--line);font-size:var(--fs-base)}
 .item:last-child{border-bottom:0}
+.dayitems>.history-part:not(:last-child)>.item:last-child,
+.dayitems>.history-part:not(:last-child)>.rgrp-in:last-child>.item:last-child{border-bottom:1px solid var(--line)}
 /* small category icon on a soft tint of its colour */
 .item>.ic{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:14px;line-height:1;flex:none;background:var(--accent-soft);background:color-mix(in srgb,var(--c,var(--muted)) 20%,transparent)}
 .item.tr>.ic{background:var(--inset);border:1px solid var(--line);color:var(--muted);font-size:13px}
@@ -5969,8 +5971,62 @@ function listShown(items,sf,af){
   return items.filter(i=>!zeroEnd(i)&&touches(i)&&inScope(i)).sort(byNewest);
 }
 const listEmpty=(af,sf)=>`<div class="empty"><p>${af||sf?'Записей с таким фильтром в этом месяце нет.':'В этом месяце записей нет.'}</p></div>`;
-/* those records day by day */
-function listHtml(shown,af){
+/* History renders whole days for totals and groups, but only the rows near the viewport.
+   Keep the last measured height for wrapped notes, expanded groups and the return from search.
+   Row data never survives a redraw. The swipe preview needs only the first screen. */
+const historyWindow=(()=>{
+  let observer, key, heights=new Map(), live=new Set();
+  function stop(){
+    observer?.disconnect();observer=null;
+  }
+  function draw(root,shown,af,preview=false){
+    const parts=[], chunked=shown.length>120&&'IntersectionObserver' in window;
+    if(!preview){
+      stop();
+      const next=JSON.stringify([state.gen,monthKey(),state.scopeFilter,af]);
+      if(next!==key){key=next;heights.clear();live.clear()}
+    }
+    const rowsHtml=rows=>rows.map(x=>Array.isArray(x)?rgRow(x,false,af):itemRow(x,false,af)).join('');
+    let count=0;
+    function dayRows(day,rows){
+      if(!chunked)return rowsHtml(rows);
+      let html='';
+      for(let j=0;j<rows.length;j+=40){
+        const part=rows.slice(j,j+40), id=day+'-'+j+'-'+part.length, index=parts.length;
+        const show=count<40||!preview&&live.has(id);
+        const h=(!preview&&heights.get(id))||44*part.length;
+        parts.push({id,rows:part});
+        html+='<div class="history-part" data-part="'+index+'"'+(show?'':' style="height:'+h+'px"')+'>'+(show?rowsHtml(part):'')+'</div>';
+        count+=part.length;
+      }
+      return html;
+    }
+    root.innerHTML=listHtml(shown,af,dayRows);
+    if(preview)return;
+    bindEdits(root);rgBind(root);armDeletes(root,delItem,'Запись удалена',delAsk);
+    if(!chunked)return;
+    live.clear();
+    const io=observer=new IntersectionObserver(entries=>{
+      if(observer!==io||state.tab!=='history')return;
+      for(const {target:el,isIntersecting,boundingClientRect:r} of entries){
+        const {id,rows}=parts[el.dataset.part];
+        if(isIntersecting){
+          if(el.firstChild)continue;
+          el.style.height='';el.innerHTML=rowsHtml(rows);live.add(id);
+          bindEdits(el);rgBind(el);armDeletes(el,delItem,'Запись удалена',delAsk);
+        }else if(el.firstChild&&r.height&&!el.contains(document.activeElement)){
+          heights.set(id,r.height);el.style.height=r.height+'px';el.replaceChildren();live.delete(id);
+        }
+      }
+    },{root:$('scroller'),rootMargin:'900px 0px'});
+    for(const el of root.querySelectorAll('.history-part')){
+      if(el.firstChild)live.add(parts[el.dataset.part].id);
+      io.observe(el);
+    }
+  }
+  return {draw,stop};
+})();
+function listHtml(shown,af,dayRows){
   const groups={};shown.forEach(i=>(groups[i.date]??=[]).push(i));
   const afW=af&&ALL_ACCS.find(w=>w.id===af), afT=afW?` title="${esc('Движение по счёту «'+afW.name+'»')}"`:'';
   return Object.entries(groups).map(([d,arr])=>{
@@ -5979,7 +6035,7 @@ function listHtml(shown,af){
     const tot=(p,tr)=>sum(arr.filter(i=>isTrip(i)===tr&&(af||typeOf(i)!=='debt')),i=>Math.max(0,(p?1:-1)*rowDelta(i,af))),
       chips=[[tot(1,false),'+','pos'],[tot(0,false),'−','out'],[tot(1,true),'+','trip',1],[tot(0,true),'−','trip',1]].filter(x=>x[0]),
       chip=([v,s,c,tr])=>`<span class="${c}"${tr?' title="командировка" aria-label="командировка '+s+money(v)+'"':''}>${s}${money(v)}</span>`;
-    return `<div class="day"><div class="dayhead"><h3>${dayName.format(isoToDate(d))}</h3><span class="num"${afT}>${chips.map(chip).join('')}</span></div><div class="dayitems">${rgRuns(arr).map(x=>Array.isArray(x)?rgRow(x,false,af):itemRow(x,false,af)).join('')}</div></div>`;
+    return `<div class="day"><div class="dayhead"><h3>${dayName.format(isoToDate(d))}</h3><span class="num"${afT}>${chips.map(chip).join('')}</span></div><div class="dayitems">${dayRows(d,rgRuns(arr))}</div></div>`;
   }).join('');
 }
 /* Поиск по записям — по всем месяцам сразу. state.find: что набрано (null — поиск закрыт). Ищется строка так, как она стоит на «Записях»
@@ -6033,7 +6089,7 @@ function renderMonthViews(items){
   $('hNext').disabled=$('sNext').disabled=!canNext();
   if(!tripsOn())state.scopeFilter='';$('scopeFilter').hidden=!tripsOn();
   // Keep the outgoing panel intact while it fades. Rebuild before showing it again.
-  if(state.tab==='history')renderList(items);
+  if(state.tab==='history')renderList(items);else historyWindow.stop();
 }
 function renderList(items){
   const list=$('list'), af=state.accFilter||null, sf=state.scopeFilter||'';histItems=items;
@@ -6043,12 +6099,13 @@ function renderList(items){
   $('accFilter').innerHTML=[['','Все счета'],...ALL_ACCS.filter(w=>w.id===af||!accHidden(w.id)).map(w=>[w.id,w.short])].map(([id,n])=>`<button type="button" class="chip" data-af="${id}" aria-pressed="${(af||'')===id}">${esc(n)}</button>`).join('');
   $('accFilter').querySelectorAll('[data-af]').forEach(b=>b.onclick=()=>{state.accFilter=b.dataset.af||null;render()});
   $('viewHistory').classList.toggle('finding',state.find!==null);
+  historyWindow.stop();
   if(state.find!==null){list.innerHTML='';drawFind();return}
+  $('findList').replaceChildren();
   const shown=listShown(items,sf,af);
   if(!state.ready){list.innerHTML='<div class="empty"><p>Загружаю записи…</p></div>';return}
   if(!shown.length){list.innerHTML=listEmpty(af,sf);return}
-  list.innerHTML=listHtml(shown,af);
-  bindEdits(list);rgBind(list);armDeletes(list,delItem,'Запись удалена',delAsk);
+  historyWindow.draw(list,shown,af);
 }
 /* Все / Личное / Командировка one after another, as the pages of Итоги (owner's choice, 01.11.2026): swiped, or a button pressed, the list
    goes off to the side and the chosen one comes in from the other. That one is drawn for the time of the move only (hist-peek: nothing in it
@@ -6067,7 +6124,7 @@ function histPeek(i){
   old?.remove();histScroll=null;if(!dir||i<0||i>=SF.length) return;
   const af=state.accFilter||null, shown=listShown(histItems,SF[i][0],af), pk=document.createElement('div');
   pk.className='hist-peek';pk.inert=true;pk.setAttribute('aria-hidden','true');pk.dataset.i=i;pk.dataset.dir=dir;
-  pk.innerHTML=shown.length?listHtml(shown,af):listEmpty(af,SF[i][0]);
+  if(shown.length)historyWindow.draw(pk,shown,af,true);else pk.innerHTML=listEmpty(af,SF[i][0]);
   pk.querySelectorAll('[data-act],[data-open],[data-id]').forEach(b=>['data-act','data-open','data-id'].forEach(a=>b.removeAttribute(a)));
   tr.append(pk);requestAnimationFrame(histPlace);
 }
