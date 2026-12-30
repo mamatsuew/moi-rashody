@@ -2870,15 +2870,35 @@ function applyAccs(a=state.settings.accounts||{}){
 }
 const isTrip=i=>i.scope==='trip'||['trip','tripin'].includes(catOf(i.cat).g);
 const cvar=id=>`var(--${catOf(id).c})`;
+/* Pure factories tested directly in Node. Keep them inside the offline snapshot. */
+function createMoney(){
+  /* every stored sum is in whole kopecks; a negative one gets the real minus «−», and −0 is plain 0.
+     Half a kopeck always goes up (1,005 → 1,01; −0,995 → −0,99, so «положено − отложено» still adds up): toFixed(6) first takes off
+     the float error (1.005*100 = 100.49999999999999) that made a half go down or up at random */
+  const cents=n=>Math.round(+(n*100).toFixed(6));
+  const r2=n=>cents(n)/100, kp=n=>cents(+n||0);
+  /* Storage and UI use rubles. Accumulate in whole kopecks, including signed deltas. */
+  const centsSum=(list,value=i=>i.amount)=>list.reduce((s,i)=>s+kp(value(i)),0);
+  const sum=(list,value)=>centsSum(list,value)/100;
+  function parseNum(s,dec=2){const t=String(s).replace(/₽/g,'').replace(/\s+/g,' ').trim(), m=t.match(/^(\d{1,3}(?: \d{3})+|\d+)(?:[.,](\d*))?$/);
+    if(!m||(m[2]||'').length>dec) return NaN;
+    const v=+(m[1].replace(/ /g,'')+'.'+(m[2]||0));return v<1e10?r2(v):NaN}
+  return {cents,r2,kp,centsSum,sum,parseNum};
+}
+const {cents,r2,kp,centsSum,sum,parseNum}=createMoney();
+function createCalendar(){
+  const pad=n=>String(n).padStart(2,'0');
+  const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const isoToDate=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+  /* a day written as the app writes it (YYYY-MM-DD) that is a real calendar day */
+  const isoOk=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&iso(isoToDate(s))===s;
+  return {pad,iso,isoToDate,isoOk};
+}
+const {pad,iso,isoToDate,isoOk}=createCalendar();
 const fmt=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 /* kopecks are shown everywhere when there are any: 12 000,50 ₽; whole sums stay 12 000 ₽ */
 const fmt0=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0});
 const fmt2=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
-/* every stored sum is in whole kopecks; a negative one gets the real minus «−», and −0 is plain 0.
-   Half a kopeck always goes up (1,005 → 1,01; −0,995 → −0,99, so «положено − отложено» still adds up): toFixed(6) first takes off
-   the float error (1.005*100 = 100.49999999999999) that made a half go down or up at random */
-const cents=n=>Math.round(+(n*100).toFixed(6));
-const r2=n=>cents(n)/100, kp=n=>cents(+n||0);
 const money=n=>{const a=Math.abs(r2(n))||0;return (n<0&&a?'−':'')+(Number.isInteger(a)?fmt0:fmt2).format(a)+'\u00a0₽'};
 /* a big sum in a narrow window (a page zoomed to 200 %) may go on a second line between its digit groups (<wbr>) — never inside one */
 const moneyW=n=>money(n).replace(/[\u00a0\u202f](?=\d)/g,'$&<wbr>');
@@ -2889,21 +2909,13 @@ const DF=o=>{const f=new Intl.DateTimeFormat('ru-RU',{...o,timeZone:'UTC'});retu
 const monthName=DF({month:'long',year:'numeric'});
 const dayName=DF({weekday:'short',day:'numeric',month:'long'});
 const shortDate=DF({day:'numeric',month:'long'});
-const pad=n=>String(n).padStart(2,'0');
-const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-/* Storage and UI use rubles. Accumulate in whole kopecks, including signed deltas. */
-const centsSum=(list,value=i=>i.amount)=>list.reduce((s,i)=>s+kp(value(i)),0);
-const sum=(list,value)=>centsSum(list,value)/100;
 function categorySums(list){
   const m={};
   for(const i of list){const c=catOf(i.cat).id;m[c]=(m[c]||0)+kp(i.amount)}
   return Object.fromEntries(Object.entries(m).map(([id,v])=>[id,v/100]));
 }
-const isoToDate=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
-/* a day written as the app writes it (YYYY-MM-DD) that is a real calendar day */
-const isoOk=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&iso(isoToDate(s))===s;
 /* set up by the steps of the first run (they leave cats.set): a new person. The app's first owner never went through them, his data and his
    old copies have no such mark — that is how the two are told apart when a setting was never typed */
 const newSet=()=>!!state.settings.cats?.set;
@@ -3446,9 +3458,6 @@ const futWatch=(f,d,er)=>['input','change'].forEach(t=>f.addEventListener(t,()=>
 const SAME_ERR='Выберите два разных счёта.';
 const sameWatch=(a,b,er)=>[a,b].forEach(x=>x.addEventListener('change',()=>{if(a.value===b.value)return;if(er.textContent===SAME_ERR)er.hidden=true;
   if(b.getAttribute('aria-describedby')===er.id){b.removeAttribute('aria-invalid');b.removeAttribute('aria-describedby')}}));
-function parseNum(s,dec=2){const t=String(s).replace(/₽/g,'').replace(/\s+/g,' ').trim(), m=t.match(/^(\d{1,3}(?: \d{3})+|\d+)(?:[.,](\d*))?$/);
-  if(!m||(m[2]||'').length>dec) return NaN;
-  const v=+(m[1].replace(/ /g,'')+'.'+(m[2]||0));return v<1e10?r2(v):NaN}
 /* a sum put into a field to edit: with a comma, as it is typed; kopecks both digits — «26500,50», not «26500,5» (check 10.12.2026) */
 const vIn=n=>{const v=r2(n);return Number.isInteger(v)?String(v):v.toFixed(2).replace('.',',')};
 
