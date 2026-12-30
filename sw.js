@@ -53,18 +53,25 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
   await self.clients.claim();
 })()));
 
-async function recoverPage() {
+async function spareCopy() {
   // The spare also needs checking: workers predating this release wrote unverified network replies.
   try {
     const html = await spare('readonly', s => s.get('html'));
     if (html) return await checkedPage(new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
   } catch {}
-  return checkedPage(await download(PAGE));
+  return null;
 }
 async function serve(cache, url) {
   const hit = cache && await cache.match(url).catch(() => null);
   if (hit) return hit;
-  const response = url === PAGE ? await recoverPage() : await asset(url);
+  let response = url === PAGE ? await spareCopy() : await asset(url);
+  if (!response) {
+    // Both stores unavailable and the server may already have the next release.
+    // As on first launch, its inline JS/CSS can run together and register its own worker.
+    // Never persist that response under the old release's key.
+    response = await download(PAGE);
+    try { await checkedPage(response); } catch { return response; }
+  }
   if (cache) await cache.put(url, response.clone()).catch(() => {});
   return response;
 }

@@ -156,6 +156,22 @@ test('PWA — установка, офлайн, смена версии и во�
   await update(page);
   await page.waitForSelector('meta[name=test-release][content="3"]', { state: 'attached' });
   await checkData();
-  assert.deepEqual(errors, []);
   t.diagnostic('Мастер первого запуска сохранил выбор и лимит, свободная вкладка обновилась автоматически');
+
+  // На сервере уже лежит новый HTML, при этом обе локальные копии оболочки потеряны.
+  await page.evaluate(async name => {
+    await caches.delete(name);
+    await new Promise((ok, no) => {
+      const request = indexedDB.deleteDatabase('moi-rashody-page');
+      request.onsuccess = ok;
+      request.onerror = no;
+    });
+  }, cache + '2');
+  body = body.replace('content="3"', 'content="4"');
+  await page.goto(base);
+  assert.equal(await page.locator('meta[name=test-release]').getAttribute('content'), '4');
+  assert.equal(await page.evaluate(async () => !!await caches.match('./index.html')), false);
+  await checkData();
+  assert.deepEqual(errors, []);
+  t.diagnostic('При потере обеих копий оболочки новая страница открылась из сети без записи под старой версией');
 });
