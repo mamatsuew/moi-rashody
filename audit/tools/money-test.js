@@ -190,7 +190,7 @@ const SETS = [
     `render();await w(200);r.lim=+$('limitSpent').textContent.replace(/[^\\d,−-]/g,'').replace(',','.');r.recNames=state.items.map(nameOf).sort();`]
 ];
 const SETACT = a => `const w=t=>new Promise(f=>setTimeout(f,t)), r=window.__r={};setTab('money');await w(200);$('accSetOpen').click();await w(300);${a}r.err=(r.err||'').replace(/[\u00a0\u202f]/g,' ');return 1`;
-const SETGOT = `const r=window.__r||{}, a=state.settings.accounts||{};return {...r,custom:(a.custom||[]).map(c=>c.name+':'+c.g),accs:ACCS.map(x=>x[1]),hidden:a.hidden||[],names:a.names||{},
+const SETGOT = `if(state.tab!=='money')$('tabMoney').click();const r=window.__r||{}, a=state.settings.accounts||{};return {...r,custom:(a.custom||[]).map(c=>c.name+':'+c.g),accs:ACCS.map(x=>x[1]),hidden:a.hidden||[],names:a.names||{},
   alfa:walletValue('aalfa01'),inTotal:WALLETS.some(x=>x.id==='aalfa01'),vtbName:WNAME.vtb,inPick:ACCS.some(x=>x[0]==='tbank'),
   total:+$('moneyTotal').textContent.replace(/[^\\d,−-]/g,'').replace('−','-').replace(',','.'),tbankRow:!!document.querySelector('#wallets [data-w="tbank"]'),
   alfaW:!!state.settings.wallets?.aalfa01,catNames:state.settings.cats?.names||{},catHid:state.settings.cats?.hidden||[],added:(state.settings.cats?.added||[]).map(c=>c.name+':'+c.g)}`;
