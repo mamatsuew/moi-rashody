@@ -8208,7 +8208,7 @@ if('serviceWorker' in navigator){
   const changed=x=>x.tagName==='SELECT'?x.selectedIndex!==pick0(x)
     :x.type==='date'?(x.defaultValue?x.value!==x.defaultValue:!!x.value&&x.value!==iso(now))
     :!/^(file|checkbox|radio|hidden)$/.test(x.type)&&x.value.trim()&&x.value!==x.defaultValue;
-  const busy=()=>!$('sheet').hidden||!$('zakatSheet').hidden||!$('yearSheet').hidden||!!document.querySelector('.wmodal:not([hidden])')||!!state.editing||!!state.editItem||!!state.xferOpen
+  const busy=()=>!!frEl||!$('sheet').hidden||!$('zakatSheet').hidden||!$('yearSheet').hidden||!!document.querySelector('.wmodal:not([hidden])')||!!state.editing||!!state.editItem||!!state.xferOpen
     ||[...document.querySelectorAll('input,textarea,select')].some(changed);
   /* the reload keeps the month, filters and place (viewKeep); a message with «Отменить» or «Показать» stays its time first — the record can still be undone */
   const go=()=>{try{viewKeep()}catch(e){}location.reload()};
