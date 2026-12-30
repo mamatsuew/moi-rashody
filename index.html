@@ -3118,6 +3118,7 @@ function localStore(){
   const readKept=r=>{const h=[healed,healedSum,healedZ,healedT,healedB];
     try{if(!r)throw 0;return parse(r)}catch(e){throw Object.assign(new Error('prev'),{code:'no_prev'})}finally{[healed,healedSum,healedZ,healedT,healedB]=h}};
   const upInf={};
+  let prevText,prevCounts;
   return {
     get status(){return status},
     /* the length of the saved text (how full the browser's memory is, memPct) */
@@ -3149,8 +3150,15 @@ function localStore(){
       try{[PV,PA,KEY+'-hide-broken',KEY+'-lock',KEY+'-pass',...upds(),...broken()].forEach(k=>localStorage.removeItem(k))}catch(e){}tell()},
     /* the data «Загрузить копию» replaced stay one step back — and can come back («Вернуть прежние данные», owner's choice 11.11.2026).
        prevInfo: what is there — records, debts, when it was put aside (0: put aside before that moment was kept); null — nothing, or it doesn't read */
-    prevInfo(){try{const r=localStorage.getItem(PV), d=r&&JSON.parse(r);if(!obj(d)||!Array.isArray(d.items))return null;
-      return {items:d.items.filter(obj).length,debts:Array.isArray(d.debts)?d.debts.filter(obj).length:0,at:+localStorage.getItem(PA)||0}}catch(e){return null}},
+    prevInfo(){try{
+      const r=localStorage.getItem(PV);
+      if(r!==prevText){
+        prevText=r;prevCounts=null;
+        const d=r&&JSON.parse(r);
+        if(obj(d)&&Array.isArray(d.items))prevCounts={items:d.items.filter(obj).length,debts:Array.isArray(d.debts)?d.debts.filter(obj).length:0};
+      }
+      return prevCounts&&{...prevCounts,at:+localStorage.getItem(PA)||0};
+    }catch(e){return null}},
     /* the copies before updates, the newest first: records, debts, when (read once — a copy never changes); one that doesn't read is left out.
        updData: one of them whole, brought up to this version as a loaded copy is (normBackup) */
     updInfo(){return upds().reverse().map(k=>{if(!hasOwn(upInf,k))try{const d=JSON.parse(localStorage.getItem(k));upInf[k]=obj(d)&&Array.isArray(d.items)?{k,items:d.items.filter(obj).length,debts:Array.isArray(d.debts)?d.debts.filter(obj).length:0,at:upAt(k)}:null}catch(e){upInf[k]=null}return upInf[k]}).filter(Boolean)},
@@ -3287,7 +3295,7 @@ const fieldErr=(x,er)=>{if(!x||!er)return;if(!er.id)er.id='fErr'+(++feN);const d
 /* the month shown, or the one given (a bar's window keeps its own — catSheet) */
 const monthKey=(y=state.y,m=state.m)=>`${y}-${pad(m+1)}`;
 const monthLbl=(y=state.y,m=state.m)=>monthName.format(new Date(y,m,1)).replace(' г.','');
-const inMonth=(y,m)=>state.items.filter(i=>typeof i.date==='string'&&i.date.startsWith(monthKey(y,m)));
+const inMonth=(y,m)=>{const k=monthKey(y,m);return state.items.filter(i=>typeof i.date==='string'&&i.date.startsWith(k))};
 const daysInMonth=()=>new Date(state.y,state.m+1,0).getDate();
 const isCurrentMonth=()=>state.y===now.getFullYear()&&state.m===now.getMonth();
 /* «›» on Записи and Итоги: a later month opens while it is not ahead of today — or holds a record. One dated tomorrow in the next month
@@ -3525,10 +3533,11 @@ function renderLedger(){
   const b=$('balance');b.textContent=b._full=(bal>0?'+':bal<0?'−':'')+money(Math.abs(bal));b.className=bal>0?'pos':bal<0?'neg':'';
   b.parentElement.dataset.tone=bal>0?'positive':bal<0?'negative':'neutral';
   requestAnimationFrame(fitMonth);
-  renderTrip();
+  const trip=tripShown();
+  renderTrip(trip);
   renderTripLine();
   /* «Разделы»: no key — on */
-  const bOn=state.settings.showBroker!==false, brokerAlert=bOn?renderBroker(inc,out0)||'':'';
+  const bOn=state.settings.showBroker!==false, brokerAlert=bOn?renderBroker(inc,own)||'':'';
   $('brokerBox').parentElement.hidden=!bOn;
   renderBudget(inLimit,r2(spent0-inLimit0));
   const zOn=state.settings.showZakat!==false, zakatAlert=zOn?renderZakat()||'':'';
@@ -3547,7 +3556,7 @@ function renderLedger(){
     const ok=id=>id!=='broker'&&WALLETS.some(w=>w.id===id),
       last=state.items.filter(i=>typeOf(i)==='tr'&&i.to==='broker'&&ok(i.from)).reduce((m,i)=>!m||i.date>m.date||i.date===m.date&&(+i.created||0)>(+m.created||0)?i:m,null);
     state.xfer={from:last?.from||(WALLETS.find(w=>w.g==='card'&&ok(w.id))||WALLETS.find(w=>ok(w.id)))?.id||'',to:'broker',amount:vIn(v)};state.xferOpen=true;render();$('xForm')?.scrollIntoView?.({block:'center'})};
-  renderBreakdown(out,inc,tripShown().outs);
+  renderBreakdown(out,inc,trip.outs);
   renderMonthViews(items);
 }
 
@@ -3986,7 +3995,7 @@ function leftAcc(ask){
   $('sheetBody').innerHTML=accPicker('accGo','Записать','<p class="tlnote">Ещё не вернули? Закройте окно и нажмите «Закончилась», когда вернёте.</p>');
   bindAccPicker('accGo',acc=>`Записать −${money(v)} · ${ACC_NAME[acc]}`,acc=>tripClose($('accGo'),{v,acc,...(ask?{keep:'back'}:{})}),()=>v);
 }
-function renderTrip(){
+function renderTrip(t){
   const box=$('tripStat'), host=$('tripWinHost'), st=state.settings.tripStart;
   host.innerHTML='';
   const bal=tripBalance();
@@ -3994,7 +4003,7 @@ function renderTrip(){
      it closes once the card is drawn anew, so the focus goes back to the link drawn there */
   if(state.repSheet&&!$('sheet').hidden){const r=repList().find(x=>x.at===state.repSheet.at);if(r)repFill(r);else queueMicrotask(()=>{if(state.repSheet&&!repList().some(x=>x.at===state.repSheet.at))closeSheet()})}
   /* ‹ ›: shown once there is more than one trip; a button at the end goes grey and the focus moves to the other one */
-  const t=tripShown(), go=d=>{state.tripI=t.k+d;render();syncStatsViewport();const b=$(d<0?'tPrev':'tNext');if(b.disabled)$(d<0?'tNext':'tPrev').focus({preventScroll:true})};
+  const go=d=>{state.tripI=t.k+d;render();syncStatsViewport();const b=$(d<0?'tPrev':'tNext');if(b.disabled)$(d<0?'tNext':'tPrev').focus({preventScroll:true})};
   $('tripNav').hidden=t.n<2;$('tNavT').textContent=t.label;$('tNavS').textContent=`${t.cur?(tripOn()?'идёт':'эта командировка'):'закончилась'} · ${t.k+1} из ${t.n}`;
   $('tPrev').disabled=t.k<=0;$('tNext').disabled=t.k>=t.n-1;$('tPrev').onclick=()=>go(-1);$('tNext').onclick=()=>go(1);
   /* an ended trip: how it ended, what came and went; its report window if it is still kept. The last one between trips (nothing newer
@@ -4185,7 +4194,7 @@ $('bfList').onclick=async e=>{const id=e.target.closest('[data-bf]')?.dataset.bf
   const base=bfAt&&h.length&&h[h.length-1].from===bfAt&&!state.items.some(i=>(i.created||0)>=bfAt)?h.slice(0,-1):h;
   const same=JSON.stringify(off)===JSON.stringify([...(base[base.length-1]?.off||[])].sort());
   bfAt=same?0:t;await saveSettings({brokerSkip:same?base:[...base,{off,from:t}]})};
-function renderBroker(inc,out){
+function renderBroker(inc,own){
   const box=$('brokerBox'), pct=brokerPctOf();
   /* a form here closed («Отмена», Enter, «Сохранить»): the focus goes back to the button that opened it, as with the limit —
      not to the page's start, from where the keyboard and a screen reader began again (the rest of D-24) */
@@ -4218,12 +4227,12 @@ function renderBroker(inc,out){
     return '';
   }
   /* a card of short rows: the % (its link on the right), the month — положено, отложено, what is left to put aside — and the debt to himself */
-  const o=brokerOwed(), sv=`<button type="button" class="linkbtn zre" id="oSet">${o===null?'Указать':'Сверить'}</button>`;
+  const units=brokerOwed('units'), o=units===null?null:brokerKp(units)/100, sv=`<button type="button" class="linkbtn zre" id="oSet">${o===null?'Указать':'Сверить'}</button>`;
   const oRow=o===null?zRow('Не отложили за прошлые месяцы?','','','',sv)
     :o>=0.01?zRow('Не отложено на брокерский счёт',money(o),'','',sv)
     :o<=-0.01?zRow('Отложено больше, чем нужно',money(-o),'уменьшит то, что положено с новых доходов','',sv)
     :zRow('На брокерский счёт','<span class="zv zok">Всё отложено</span>','','',sv);
-  const own=inMonth().filter(i=>!isTrip(i)), due=brokerTotal(inc), done=brokerIn(own), wd=brokerOutOf(own);
+  const due=brokerTotal(inc), done=brokerIn(own), wd=brokerOutOf(own);
   const head=(t,l,n)=>`<div class="zrow zhd"><div><span>${t}</span>${n?`<small>${n}</small>`:''}</div><button type="button" class="linkbtn" id="pSet">${l}</button></div>`;
   /* 0 now, and nothing was due this month at an older % either */
   if(!pct&&!(due>0)) box.innerHTML=`<div class="zcard">${head(`С дохода · ${pctT(0)} — ничего не откладывается`,'+ Указать %')}${o!==null&&Math.abs(o)>=0.01?oRow:''}</div>`;
@@ -4234,7 +4243,7 @@ function renderBroker(inc,out){
        pays it first — that is not an overpayment. From the debt not yet rounded: o and this month's due may hold the same
        half a kopeck, and rounded twice it turned into a kopeck of «долг себе» */
     const ms=monthKey()+'-01', aft=state.items.filter(i=>!isTrip(i)&&typeof i.date==='string'&&i.date>=ms);
-    const s0=o===null?0n:brokerOwed('units')-brokerNet(aft), old=brokerKp(s0)/100, toOld=v=>old>=0.01&&v>=0.01?r2(Math.min(old,v)):0;
+    const s0=o===null?0n:units-brokerNet(aft), old=brokerKp(s0)/100, toOld=v=>old>=0.01&&v>=0.01?r2(Math.min(old,v)):0;
     /* «положено» as a step of that debt, each end rounded once: rounded on its own, each month's half a kopeck went up —
        «Ещё перевести 1 234,57 ₽» next to «Долг себе 1 234,56 ₽». So the months add up to the debt.
        What was taken out of the broker account this month is to be put back too (as in the debt to himself) */
@@ -4507,8 +4516,9 @@ function renderWallets(){
   /* each balance once per drawing (the total, its group and its row read it — it was worked out three times) */
   /* a hidden account that has money again (a record of it deleted or changed — audit 03.12.2026) comes back with «скрыт»:
      else «Всего денег» would leave its money out while zakat counts it */
-  const L=ALL_ACCS.filter(w=>!accHidden(w.id)||Math.abs(walletValue(w.id)||0)>=0.005);
-  const V=Object.fromEntries(L.map(w=>[w.id,walletValue(w.id)])), typed=L.filter(w=>V[w.id]!==null), open=typed.filter(w=>!veiled(w.id)), vals=open.map(w=>V[w.id]), all=sum(vals,v=>v);
+  const V=Object.fromEntries(ALL_ACCS.map(w=>[w.id,walletValue(w.id)]));
+  const L=ALL_ACCS.filter(w=>!accHidden(w.id)||Math.abs(V[w.id]||0)>=0.005);
+  const typed=L.filter(w=>V[w.id]!==null), open=typed.filter(w=>!veiled(w.id)), vals=open.map(w=>V[w.id]), all=sum(vals,v=>v);
   $('moneyTotal').innerHTML=vals.length?kop(money(all)):typed.length?DOTS:'—';
   /* under the sum: on which day, and on how many accounts */
   $('moneyAsOf').textContent=typed.length?`на ${dayText(iso(now))} · ${open.length===typed.length?`${vals.length} ${plural(vals.length,'счёт','счёта','счетов')}`:open.length?'без скрытых сумм':'суммы скрыты'}`:'впишите суммы на счетах';$('moneyTotal').classList.toggle('neg',all<0);
