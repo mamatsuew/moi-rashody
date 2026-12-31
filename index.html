@@ -137,6 +137,9 @@ html,body,*{touch-action:manipulation}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* the iPhone status bar (black-translucent) writes in white: in the light theme the strip under it stays dark */
 .app{position:relative;height:100vh;height:100dvh;height:var(--app-h,100dvh);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);background:linear-gradient(var(--sbar),var(--sbar)) top/100% env(safe-area-inset-top,0px) no-repeat var(--bg)}
+/* a home-screen app on the iPhone gets whatever scrolls under the clock blurred by the system (iOS 27): the windows below scroll as a whole,
+   so the same strip is pinned over them too — above the sheets (50), under the first run (60), the alerts (70) and the lock */
+.app::after{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--sbar);z-index:55;pointer-events:none}
 /* nothing ever scrolls sideways: a long word or sum wraps or shrinks (this only hides what slips through) */
 /* the glass tab bar floats over the page's end: the page keeps room for it under its last block, so nothing stays covered,
    and what is scrolled into view (a row, a field) stops above the bar */
