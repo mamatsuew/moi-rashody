@@ -54,23 +54,19 @@ img{max-width:100%}
 /* Layout: one narrow column, dark-first pocket ledger — night-blue ground, bright blue accent; tabs (Учёт / Долги), month summary, money on hand, entry form, breakdown, day-by-day list */
 /* dark = black, light = the original night-blue palette, day = white. */
 :root{
-  --bg:#000000; --surface:#161215; --ink:#F7F3F4; --muted:#A79DA2; --line:#383035;
-  /* the app's wine: two shades of one burgundy and no other (owner, 12.11.2026). The main one fills the buttons (white text on it) and
-     gives the sum plates their 14% ground and 40% edge; the light one is the wine of links, small accent text, sums, the picked tab's
-     icon and every accent line or mark. Errors and deleting keep their red (--bad). Every accent below is one of these two.
-     The light one is lighter than first given (owner, 12.11.2026: #96334D, then #B43D5D, #C04666; now the same hue 14% lighter) */
-  --burgundy:#752238; --burgundy-light:#C34E6C;
+  --bg:#000000; --surface:#161215; --ink:#F7F3F4; --muted:#BFB5BC; --line:#383035;
+  --burgundy:#752238; --burgundy-light:#F0849E;
   --accent:var(--burgundy-light); --accent-ink:#FFFFFF; --accent-soft:color-mix(in srgb,var(--burgundy) 40%,transparent);
-  --good:#5AD49B; --warn:#F2B950; --bad:#FF7043;
-  --p1:#5B8CFF; --p2:#FF9F6B; --p3:#5EDB94; --p4:#B79CFF; --p5:#F48FD8; --p6:#5CD6E6; --p7:#FFD166; --p8:#9AA6BF; --p9:#C2DE5E;
-  /* an expense's sum is plain text here: the wine button and the orange «превышен» are the only reds on the screen */
+  --good:#6DD3A6; --warn:#ECBB71; --bad:#FF827E;
+  --p1:#779DED; --p2:#E7A37B; --p3:#74C89B; --p4:#BA9EE5; --p5:#E596BD; --p6:#7AC6D1; --p7:#EEC475; --p8:#AFA6B4; --p9:#BCCC84;
   --sber:#3DBE79; --tbank:#E6BE55; --vtb:#5B9BFF; --pocket:#EEF1F6; --pillow:#C4A7FF; --spend:var(--ink);
-  /* one accent for «Добавить расход» and «Добавить доход»: the kind of record is told by the switch above, not by the button's colour */
-  --out:var(--burgundy); --in:var(--burgundy); --own:#243F75; --trip:#7A5A1E;
+  --own:#243F75; --trip:#7A5A1E;
   /* buttons with white text on the accent, the edge of a field / chip / tile (3:1), the link in the light toast, account marks' rim, the strip under the status bar */
-  --accent-btn:var(--burgundy); --field-line:#7A6E74; --toast-link:var(--ink); --badge-ink:#1A1405; --good-ink:var(--good); --mark-edge:rgb(255 255 255 / .5); --sbar:var(--bg);
+  --accent-btn:#AB3E5E; --field-line:#887A82; --toast-link:var(--ink); --badge-ink:#1A1405; --good-ink:var(--good); --mark-edge:rgb(255 255 255 / .5); --sbar:var(--bg);
   /* yellow as text (a fill or a line keeps --warn) */
   --warn-ink:var(--warn);
+  --btn-pressed:#91304C; --switch-off:var(--track);
+  --sum-tint:12%; --money-tint:13%; --day-fill:10%; --day-edge:25%;
   --f-display:"Unbounded", "Golos Text", system-ui, sans-serif;
   --f-body:"Golos Text", system-ui, -apple-system, "Segoe UI", sans-serif;
   /* numbers are set in the text face, with figures of one width (body sets tabular-nums): one face for every sum, big or small */
@@ -90,7 +86,7 @@ img{max-width:100%}
   /* type that stays outside the scale: 14 — dense text (rows, alerts), 16 — a field (never smaller: the iPhone zooms in) */
   --fs-base:14px; --fs-field:16px;
   /* white text on a coloured fill; the veil under a window */
-  --on-fill:#FFFFFF; --scrim:rgb(0 0 0 / .8);
+  --on-fill:#FFFFFF; --scrim:#000000B8;
   /* small shadows: the round «+», a message box, a picked segment, a switch's knob */
   --shadow-fab:0 4px 14px rgb(0 0 0 / .28); --shadow-toast:0 8px 24px rgb(0 0 0 / .3); --shadow-seg:0 1px 2px rgb(0 0 0 / .12); --shadow-knob:0 1px 3px rgb(0 0 0 / .35);
   /* roles the two looks fill differently: a block inside a card (a field, a small plate), the fill of a picked «Расход / Доход / Личное / Командировка»
@@ -98,13 +94,13 @@ img{max-width:100%}
   --inset:#221C20; --seg-on:var(--raised); --seg-out:var(--seg-on); --seg-in:var(--seg-on); --seg-own:var(--seg-on); --seg-trip:var(--seg-on); --seg-ink:var(--ink); --fab:var(--accent-btn);
   /* a block raised over an inset plate; the ring of a picked segment (3:1 to its plate and to the groove) — here every picked segment has it,
      the fill alone is too close to the groove; the empty part of a meter, a bar or the limit's ring */
-  --raised:#3B3237; --seg-ring:#958990; --seg-id-ring:inset 0 0 0 1.5px var(--seg-ring); --track:#4A4046;
+  --raised:#3B3237; --seg-ring:#BC8192; --seg-id-ring:inset 0 0 0 1.5px var(--seg-ring); --track:#4A4046;
   /* the message box: a dark plate with a thin ring here (a light one would be the brightest thing on a black screen) */
   --toast-bg:var(--raised); --toast-ink:var(--ink); --toast-ring:0 0 0 1px var(--seg-ring);
-  /* the glass tab bar: its tint over the blurred page (and the denser one where the browser can't blur), the light on its rim,
-     the picked tab's capsule — its tint and the soft glow around it (the app's own wine, never a new colour) */
-  --glass:rgb(48 38 43 / .56); --glass-solid:rgb(30 24 28 / .94); --glass-rim:rgb(255 255 255 / .16);
-  --cap-tint:color-mix(in srgb,var(--burgundy-light) 16%,transparent); --ico-on:var(--burgundy-light);
+  --seg-face:#42232E; --seg-shadow:inset 0 0 0 1px var(--seg-ring);
+  --tab-face:#482430; --active-ring:#E692A9;
+  --glass:#1F191DF2; --glass-solid:rgb(30 24 28 / .94); --glass-rim:rgb(255 255 255 / .16);
+  --cap-tint:color-mix(in srgb,var(--burgundy-light) 16%,transparent); --ico-on:#FFB5C5;
   /* the icons of the tabs not picked: the interface's own grey here (owner, 12.11.2026) */
   --tab-ico:var(--muted);
   /* the bar's place: its height, its gap to the screen's edge (over the home indicator on an iPhone), the room the page keeps under itself for it */
@@ -114,18 +110,18 @@ img{max-width:100%}
 }
 /* Keep the original blue theme and its stored key. */
 :root[data-theme="light"]{
-  --bg:#0D1320; --surface:#151E30; --ink:#E6ECF7; --muted:#8E9AB3; --line:#2A3550;
-  --accent:#5B8CFF; --accent-soft:#1B2A4A;
-  --good:#5EDB94; --warn:#FFC94D; --bad:#FF7A7A;
-  --spend:#F07F86;
-  --out:#7E1F2E; --in:#17624A;
-  --accent-btn:#3B6BE0; --field-line:#606E8D; --toast-link:#1F4FD1;
-  --inset:var(--bg); --seg-on:var(--raised); --seg-out:var(--out); --seg-in:var(--in); --seg-own:var(--own); --seg-trip:var(--trip); --seg-ink:var(--on-fill); --fab:var(--accent);
-  --raised:var(--surface); --seg-ring:var(--field-line); --seg-id-ring:0 0 #0000; --track:var(--line);
+  --bg:#0D1320; --surface:#151E30; --ink:#E6ECF7; --muted:#A8B7D1; --line:#2A3550;
+  --accent:#8CB3FF; --accent-soft:#1B2A4A;
+  --good:#70D8AB; --warn:#F3C470; --bad:#FF858B;
+  --p1:#749EFF; --p2:#EDA47F; --p3:#73CBA0; --p4:#B39AE9; --p5:#E496C6; --p6:#6CC9D1; --p7:#EAC779; --p8:#A1ADC5; --p9:#B6C976;
+  --accent-btn:#3B68D2; --field-line:#7080A0; --toast-link:#1F4FD1;
+  --inset:var(--bg); --seg-on:var(--raised); --seg-out:var(--tab-face); --seg-in:var(--tab-face); --seg-own:var(--own); --seg-trip:var(--trip); --seg-ink:var(--on-fill); --fab:var(--accent);
+  --raised:var(--surface); --seg-ring:#819AC2; --seg-id-ring:0 0 #0000; --track:var(--line);
   --toast-bg:var(--ink); --toast-ink:var(--bg); --toast-ring:0 0 #0000;
-  --glass:rgb(38 50 78 / .56); --glass-solid:rgb(21 30 48 / .94);
-  --cap-tint:rgb(91 140 255 / .18); --ico-on:#9DBBFF;
-  --tab-ico:color-mix(in srgb,var(--accent-btn) 75%,var(--ico-on));
+  --glass:#151E30F2; --glass-solid:rgb(21 30 48 / .94);
+  --cap-tint:rgb(91 140 255 / .18); --ico-on:#C4D9FF;
+  --seg-face:#22365A; --tab-face:#223A62; --active-ring:#89ADFA;
+  --btn-pressed:#325BBA; --scrim:#040914AD;
 }
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:var(--fs-md);line-height:1.5;font-variant-numeric:tabular-nums}
@@ -169,7 +165,7 @@ button{cursor:pointer}
   border:1px solid var(--glass-rim);border-radius:calc(var(--tabbar-h) / 2);z-index:20;
   --sheen:linear-gradient(180deg,rgb(255 255 255 / .08),rgb(255 255 255 / 0) 55%);
   background:var(--sheen),var(--glass-solid);
-  box-shadow:0 12px 32px rgb(0 0 0 / .5),0 2px 8px rgb(0 0 0 / .35)}
+  box-shadow:0 12px 32px #00000052,0 2px 8px #00000029}
 @supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
   .tabs{background:var(--sheen),var(--glass);-webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%)}}
 /* 5px between the glass's rim and the tabs (said here over the phone frame's own padding for the old bar) */
@@ -192,15 +188,15 @@ button{cursor:pointer}
   transform:translate3d(calc(var(--tab-i,2) * 100%),0,0);transform-origin:0 50%;will-change:transform}
 .tab-cap:empty{visibility:hidden}
 .cap-body,.cap-fill,.cap-lens,.cap-unlift,.cap-rim{position:absolute;inset:0;border-radius:inherit}
-.cap-body{background:var(--glass-solid);transition:transform .3s cubic-bezier(.2,.8,.2,1);will-change:transform}
+.cap-body{background:var(--tab-face);transition:transform .3s cubic-bezier(.2,.8,.2,1);will-change:transform}
 .cap-unlift{transition:transform .3s cubic-bezier(.2,.8,.2,1)}
 /* --lift-x: how many times wider the capsule is with 4px more on each side (set by the script: it depends on the screen's width);
    its height is 54px, 62 when lifted */
 .tabs.lift .cap-body{transform:scale(var(--lift-x,1.11),1.1667)}
 .tabs.lift .cap-unlift{transform:scale(calc(1 / var(--lift-x,1.11)),calc(1 / 1.1667))}
-/* the plate: the glass a little lighter than the bar, a touch of the accent from above, a thin light edge */
-.cap-fill{background:radial-gradient(120% 100% at 50% 0%,var(--cap-tint),rgb(255 255 255 / 0) 75%),linear-gradient(180deg,rgb(255 255 255 / .13),rgb(255 255 255 / .07));
-  box-shadow:inset 0 1px 0 rgb(255 255 255 / .22),inset 0 0 0 1px rgb(255 255 255 / .07);transition:opacity .25s ease-out}
+/* Active tab */
+.cap-fill{background:radial-gradient(120% 100% at 50% 0%,var(--tab-face),transparent 75%),linear-gradient(180deg,#FFFFFF08,transparent);
+  box-shadow:inset 0 0 0 1px var(--active-ring);transition:opacity .25s ease-out}
 .tabs.lift .cap-fill{opacity:0}
 .cap-lens{overflow:hidden}
 /* the copy of the row: five cells laid as the tabs are (the same sizes, so at rest it lies exactly over them), in the chosen tab's colours;
@@ -251,7 +247,7 @@ input,textarea{-webkit-touch-callout:default;-webkit-user-select:text;user-selec
 .total .sub{font-size:var(--fs-sm);color:var(--muted)}
 /* the outstanding debt is a single glanceable card: total first, then how many people still owe.
    The two hero cards («Всего денег», «Мне должны») keep a soft accent glow; every other card is flat */
-.debt-overview{position:relative;display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--pad-card);background:radial-gradient(120% 140% at 100% 0%,color-mix(in srgb,var(--accent) 18%,var(--surface)),var(--surface) 66%);border:1px solid var(--card-line);border-radius:var(--r)}
+.debt-overview{position:relative;display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--pad-card);background:radial-gradient(120% 140% at 100% 0%,color-mix(in srgb,var(--accent) 10%,var(--surface)),var(--surface) 66%);border:1px solid var(--card-line);border-radius:var(--r)}
 .debt-overview-head{display:flex;align-items:center;gap:var(--sp-2);min-width:0}
 .debt-overview-icon{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:var(--r-md);background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));color:var(--accent)}
 .debt-overview-icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -282,7 +278,8 @@ input,textarea{-webkit-touch-callout:default;-webkit-user-select:text;user-selec
 .mcard .mcol>span{display:flex;align-items:center;justify-content:center;gap:var(--sp-1);font-size:var(--fs-xs);line-height:1.2;font-weight:600;color:var(--muted)}
 .mcard .mcol>span::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--good);flex:none}
 .mcard .mdiff>span::before{background:var(--warn)}
-.mcard .mout>span::before{background:var(--bad)}
+.mcard .mout>span::before{background:var(--muted)}
+.mcard .mout>b.neg{color:var(--spend)}
 .mcard .mcol>b{font-family:var(--f-num);font-weight:500;font-size:min(16px,4.1vw);line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;overflow-wrap:normal}
 /* «Куда ушли деньги» and the incomes: each group (Повседневные, Отдельно, Командировка, Доходы по источникам) is one card under a small
    grey label (h3), 12px from the next group; its categories are rows split by thin lines.
@@ -508,8 +505,8 @@ input[type="date"]::-webkit-date-and-time-value{color:var(--ink);-webkit-text-fi
 #xForm .xswap.ghost{grid-row:auto;align-self:center;width:34px;height:34px;min-height:34px;border-radius:50%;padding:0;font-size:16px;color:var(--accent)}
 #xForm .xafter{margin:-4px 0 0;font-size:var(--fs-xs);color:var(--muted)}
 .moneyacts{display:flex;justify-content:flex-end}
-.item.tr .amt{color:var(--muted)}
-input::placeholder{color:var(--muted);-webkit-text-fill-color:var(--muted)}
+.acct,.item.tr .amt{color:var(--muted)!important}
+input::placeholder{color:var(--muted);-webkit-text-fill-color:var(--muted);opacity:1}
 /* a sum field types in the figures' face; its hint («Сумма, ₽») is words */
 input.num::placeholder{font-family:var(--f-body)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -517,9 +514,7 @@ input.num::placeholder{font-family:var(--f-body)}
 .chip .dot{width:8px;height:8px;border-radius:50%;background:var(--c)}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .submit{grid-column:1/-1;min-height:var(--h-l);border:0;background:var(--accent-btn);color:var(--accent-ink);border-radius:var(--r-md);padding:10px 12px;font-weight:600;font-size:var(--fs-md)}
-.submit.in{background:var(--good);color:var(--surface)}
-#submitBtn{background:var(--out);color:var(--on-fill)}
-#submitBtn.in{background:var(--in);color:var(--on-fill)}
+#submitBtn{background:var(--accent-btn);color:var(--on-fill)}
 #tOut[aria-pressed="true"]{background:var(--seg-out);color:var(--seg-ink)}
 #tIn[aria-pressed="true"]{background:var(--seg-in);color:var(--seg-ink)}
 #sOwn[aria-pressed="true"]{background:var(--seg-own);color:var(--seg-ink)}
@@ -579,25 +574,20 @@ input.num::placeholder{font-family:var(--f-body)}
 #statSeg button{min-height:36px;padding:4px 3px;font-size:clamp(var(--fs-2xs),2.9vw,12px);line-height:1.1;white-space:nowrap}
 /* the one place under 11px: on a 320px phone the five words share a line only at 10px; narrower than that a button goes onto a second line */
 @media (max-width:359px){#statSeg button{font-size:10px;padding-inline:1px}}
-/* in the black look the five are drawn as the tab bar is (owner, 12.11.2026): a pill of glass with a light rim and a sheen, the picked one
-   on the tab bar's plate (a lighter glass with a touch of the wine from above, a thin light edge) — 44px high. «Все / Личное /
-   Командировка» on «Записи» the same way (owner, 12.11.2026) */
+/* Shared track and selection for the main segmented controls. */
 :root #scopeFilter{height:auto}
 :root :is(#statSeg,#scopeFilter,#addBox .seg){border:1px solid var(--glass-rim);border-radius:999px;padding:4px;gap:2px;
-  background:linear-gradient(112deg,rgb(255 255 255 / .1),rgb(255 255 255 / 0) 28%,rgb(255 255 255 / 0) 72%,rgb(255 255 255 / .05)),linear-gradient(180deg,rgb(255 255 255 / .08),rgb(255 255 255 / 0) 55%),var(--glass-solid);
-  box-shadow:inset 0 1px 0 rgb(255 255 255 / .2),inset 0 -1px 0 rgb(255 255 255 / .05),0 6px 18px rgb(0 0 0 / .35)}
+  background:var(--inset);box-shadow:none}
 :root :is(#statSeg,#scopeFilter,#addBox .seg) button{border-radius:999px;min-height:34px;color:var(--muted);background:transparent;box-shadow:none}
 :root :is(#statSeg,#scopeFilter,#addBox .seg) button[aria-pressed="true"]{color:var(--ink);font-weight:600;
-  background:radial-gradient(120% 100% at 50% 0%,var(--cap-tint),rgb(255 255 255 / 0) 75%),linear-gradient(180deg,rgb(255 255 255 / .13),rgb(255 255 255 / .07));
-  box-shadow:inset 0 1px 0 rgb(255 255 255 / .22),inset 0 0 0 1px rgb(255 255 255 / .07)}
+  background:var(--seg-face);box-shadow:var(--seg-shadow)}
 /* …and that plate is one capsule (.sv-cap, made by the script) that goes from section to section, as the tab bar's does (owner, 12.11.2026):
    it glides to the one picked; held and moved, it follows the finger and the section under it lights up; let go — that section opens.
    Without the script the picked button keeps the plate itself */
 :is(#statSeg,#scopeFilter,#addBox .seg){position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .sv-cap{display:none}
 :root :is(#statSeg,#scopeFilter,#addBox .seg) .sv-cap{display:block;position:absolute;z-index:0;top:4px;bottom:4px;left:0;width:0;border-radius:999px;pointer-events:none;
-  background:radial-gradient(120% 100% at 50% 0%,var(--cap-tint),rgb(255 255 255 / 0) 75%),linear-gradient(180deg,rgb(255 255 255 / .13),rgb(255 255 255 / .07));
-  box-shadow:inset 0 1px 0 rgb(255 255 255 / .22),inset 0 0 0 1px rgb(255 255 255 / .07);
+  background:var(--seg-face);box-shadow:var(--seg-shadow);
   transition:transform .4s cubic-bezier(.38,.7,.125,1),width .4s cubic-bezier(.38,.7,.125,1);will-change:transform}
 /* (0.4s and the slowing curve of the tab bar's capsule — its ease() — so both move alike; owner, 12.11.2026) */
 :root :is(#statSeg,#scopeFilter,#addBox .seg).sv-drag .sv-cap{transition:width .15s ease-out}
@@ -605,17 +595,8 @@ input.num::placeholder{font-family:var(--f-body)}
 :root :is(#statSeg,#scopeFilter,#addBox .seg):has(.sv-cap) button[aria-pressed="true"]{background:transparent;box-shadow:none}
 :root :is(#statSeg,#scopeFilter,#addBox .seg).sv-drag button[aria-pressed="true"]:not(.sv-hot){color:var(--muted)}
 :root :is(#statSeg,#scopeFilter,#addBox .seg) button.sv-hot{color:var(--ink)}
-/* «Итоги»: the five look as the tab bar does, with nothing doubled (owner, 15.11.2026): one rim, the bar's own sheen and shadow, no inner light edges;
-   the capsule on glass of its own, as the tab bar's .cap-body + .cap-fill */
-:root:root #statSeg{background:var(--sheen-seg,linear-gradient(180deg,rgb(255 255 255 / .08),rgb(255 255 255 / 0) 55%)),var(--glass-solid);box-shadow:0 12px 32px rgb(0 0 0 / .5),0 2px 8px rgb(0 0 0 / .35)}
 :root:root #statSeg{padding:3px}
 :root:root #statSeg .sv-cap{top:3px;bottom:3px}
-:root:root #statSeg .sv-cap{background:radial-gradient(120% 100% at 50% 0%,var(--cap-tint),rgb(255 255 255 / 0) 75%),linear-gradient(180deg,rgb(255 255 255 / .13),rgb(255 255 255 / .07)),var(--glass-solid)}
-/* «Новая запись» on «Учёт»: its two switches with nothing doubled, as the tab bar (owner, 15.11.2026): one rim and the bar's even sheen,
-   no light edges inside the rim; the capsule without its white edge and thin outline — in the black look it keeps its colour rim
-   (wine, green, the trip's), which tells an expense from an income */
-:root #addBox .seg{background:linear-gradient(180deg,rgb(255 255 255 / .08),rgb(255 255 255 / 0) 55%),var(--glass-solid);box-shadow:0 6px 18px rgb(0 0 0 / .35)}
-:root #addBox .seg .sv-cap{box-shadow:none}
 @media (prefers-reduced-motion:reduce){:root :is(#statSeg,#scopeFilter,#addBox .seg) .sv-cap,:root :is(#statSeg,#scopeFilter,#addBox .seg) button{transition:none}}
 .listhead{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-2);flex-wrap:wrap}
 .day{display:flex;flex-direction:column}
@@ -647,9 +628,6 @@ input.num::placeholder{font-family:var(--f-body)}
 :root #viewHistory #scopeFilter button{min-height:30px;padding-block:0}
 :root #viewHistory #scopeFilter{padding:3px}
 :root #viewHistory #scopeFilter .sv-cap{top:3px;bottom:3px}
-/* переключатель — как нижняя панель: одна рамка, без вторых линий внутри; пластина без своей обводки */
-:root #viewHistory #scopeFilter{background:linear-gradient(180deg,rgb(255 255 255 / .08),rgb(255 255 255 / 0) 55%),var(--glass-solid);box-shadow:0 12px 32px rgb(0 0 0 / .5),0 2px 8px rgb(0 0 0 / .35)}
-:root #viewHistory #scopeFilter .sv-cap{box-shadow:none}
 :root #viewHistory #scopeFilter button[aria-pressed="true"]{box-shadow:none}
 #accFilter .chip{min-height:30px;font-size:13px;padding:2px 10px;position:relative}
 #accFilter .chip::after{content:"";position:absolute;inset:-8px 0}
@@ -672,8 +650,7 @@ input.num::placeholder{font-family:var(--f-body)}
 .recs .dayhead>h3::first-letter{text-transform:uppercase}
 .recs .dayhead>h3{white-space:nowrap}
 .recs .dayhead .num{font-size:var(--fs-2xs);font-weight:600;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
-/* day totals as small blocks: what came in — green, what went out — red */
-.recs .dayhead .num>span{--c:var(--spend);color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);border-radius:var(--r-sm);padding:2px 6px;white-space:nowrap}
+.recs .dayhead .num>span{--c:var(--spend);color:var(--c);background:color-mix(in srgb,var(--c) var(--day-fill),var(--surface));border:1px solid color-mix(in srgb,var(--c) var(--day-edge),var(--surface));border-radius:var(--r-sm);padding:2px 6px;white-space:nowrap}
 .recs .dayhead .num>.pos{--c:var(--good);color:var(--good-ink)}
 /* trip money of the day in the trip colour, like the «командировка» tag on its rows */
 .recs .dayhead .num>.trip{color:var(--on-fill);background:var(--trip);border-color:var(--trip)}
@@ -820,18 +797,11 @@ input.num::placeholder{font-family:var(--f-body)}
 #viewLedger .tripline .meter{height:4px}
 #viewLedger .tripline .thead b,#viewLedger .tripline #tripOf{text-transform:uppercase;letter-spacing:.04em}
 :root #viewLedger .tripline .thead,:root #viewLedger .tripline .thead b{font-size:12px}
-/* The month card (owner, 12.11.2026 — design-lab/sumcard.html, «Л»): big, what may still be spent this month; the label over it, the line
-   under it, the bar and a soft glow in the card's corner tell how far the month's spending has gone — nine steps (owner, 13.11.2026 —
-   design-lab/sumcard-states.html, «Много ступеней»), each its own colour, the same way in both looks: green → yellow from a quarter →
-   the light wine from 65 % → red at the limit and over it (each step the colour of that point of the smooth scale); no limit — what is
-   spent, grey. Under the bar: what is spent «из 30 000 ₽» (a tap changes the limit) and «вне лимита»; then the trip money left */
-.sumcard{--st:var(--good);--st-ink:var(--st);background:radial-gradient(120% 120% at 100% 0%,color-mix(in srgb,var(--st) 22%,var(--surface)),var(--surface) 62%)}
-.sumcard[data-st="calm"]{--st:color-mix(in oklch,var(--warn) 42%,var(--good))}
-.sumcard[data-st="half"]{--st:color-mix(in oklch,var(--warn) 83%,var(--good))}
-.sumcard[data-st="past"]{--st:color-mix(in oklch,var(--burgundy-light) 20%,var(--warn))}
-.sumcard[data-st="slow"]{--st:color-mix(in oklch,var(--burgundy-light) 80%,var(--warn))}
-.sumcard[data-st="last"]{--st:color-mix(in oklch,var(--bad) 33%,var(--burgundy-light))}
-.sumcard[data-st="zero"],.sumcard[data-st="over"]{--st:var(--bad)}
+/* The limit stays neutral until the warning zone. Only overspending is red. */
+.sumcard{--st:var(--accent);--st-ink:var(--ink);background:radial-gradient(120% 120% at 100% 0%,color-mix(in srgb,var(--st) var(--sum-tint),var(--surface)),var(--surface) 62%)}
+.sumcard:is([data-st="slow"],[data-st="last"],[data-st="zero"]){--st:var(--warn);--st-ink:var(--warn-ink)}
+.sumcard[data-st="over"]{--st:var(--bad);--st-ink:var(--bad)}
+.sumcard[data-st="over"] #total{color:var(--bad)}
 .sumcard[data-st="none"]{--st:var(--muted)}
 .sumcard #sumLabel{font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase;line-height:1.2;color:var(--st-ink);padding-right:calc(var(--h-s) + 2px)}
 .sumcard #total{margin-top:-4px}
@@ -1342,7 +1312,7 @@ details.more{background:var(--surface);border:1px solid var(--card-line);border-
 .wrow b.none{color:var(--accent);font-family:var(--f-body);font-size:var(--fs-xs);font-weight:500}
 /* «Всего денег»: a card with a soft accent glow; in its middle the label and the sum (kopecks smaller and grey),
    a bar split by how much each group holds, then cards / cash / savings each in its own small block, as the limit's on «Учёт» */
-.total.mtot{background:var(--surface);background:radial-gradient(120% 140% at 50% 0%,color-mix(in srgb,var(--accent) 24%,var(--surface)),var(--surface) 70%);border:1px solid var(--card-line);border-radius:var(--r);padding:12px;gap:2px;align-items:center;text-align:center}
+.total.mtot{background:var(--surface);background:radial-gradient(120% 140% at 50% 0%,color-mix(in srgb,var(--accent) var(--money-tint),var(--surface)),var(--surface) 70%);border:1px solid var(--card-line);border-radius:var(--r);padding:12px;gap:2px;align-items:center;text-align:center}
 #moneyTotal .kop{font-size:.6em;color:var(--muted);font-weight:600}
 #moneyTotal{white-space:nowrap}
 .mtot .lbl{font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
@@ -1546,12 +1516,14 @@ details.more{background:var(--surface);border:1px solid var(--card-line);border-
 /* buttons: L (44px) by default; in a card, an alert or a dense window M (36px) or S (32px) — see --h-* */
 .ghost{border:1px solid var(--field-line);background:transparent;border-radius:var(--r-md);padding:8px 14px;min-height:var(--h-l);font-weight:500}
 .primary{border:0;background:var(--accent-btn);color:var(--accent-ink);border-radius:var(--r-md);padding:8px 14px;min-height:var(--h-l);font-weight:600}
-/* a touch answers at once: what is pressed dims and gives a little (the tab bar and the rows of accounts and categories have their own answer);
-   the browser's grey flash is off, so the answer is the same everywhere */
+/* Keep labels legible while pressing a control. */
 .submit,.primary,.ghost,.chip,.chipbtn,.tile,.debt-add-trigger,.zgo,.qchip,.seg button,.linkbtn,.iconbtn,.dp-x,.dgroup,.dtap,.zback,.del,.item .amt,.pswitch,.toast .undo{-webkit-tap-highlight-color:transparent}
 .submit,.primary,.ghost,.chip,.chipbtn,.tile,.debt-add-trigger,.zgo,.qchip{transition:transform .12s ease,opacity .12s ease}
-.submit:active:not(:disabled),.primary:active,.ghost:active,.chip:active,.chipbtn:active,.tile:active,.debt-add-trigger:active,.zgo:active,.qchip:active{transform:scale(.98);opacity:.82}
-.seg button:active,.linkbtn:active,.iconbtn:active:not(:disabled),.dp-x:active,.dgroup:active,.dtap:active,.zback:active,.del:active,.item .amt:active,.pswitch:active,.toast .undo:active{opacity:.6}
+.submit:active:not(:disabled),.primary:active,.ghost:active,.chip:active,.chipbtn:active,.tile:active,.debt-add-trigger:active,.zgo:active,.qchip:active{transform:scale(.98)}
+.debt-add-trigger:active,.zgo:active,.qchip:active{opacity:.82}
+.toast .undo:active{opacity:.6}
+:is(.submit,.primary,.ghost[type=submit]):active:not(:disabled){background:var(--btn-pressed)!important;color:var(--on-fill)!important}
+:root[data-theme] :is(.linkbtn,.iconbtn,.item .amt):active:not(:disabled){color:var(--accent)}
 /* «Сохранить» of a small form in a card (the limit, the broker's percent, the debt to oneself): the same filled button as any other save */
 .ghost[type="submit"]{border-color:transparent;background:var(--accent-btn);color:var(--accent-ink);font-weight:600}
 
@@ -1647,7 +1619,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:var(--fs-sm);font-we
 #recent,.recs .day{container-type:inline-size}
 @container (max-width:220px){.item{grid-template-columns:auto minmax(0,1fr);row-gap:0}.item .amt{grid-column:1/-1;justify-self:end}.item .what>span{white-space:normal;overflow-wrap:anywhere}}
 .tripline{display:flex;flex-direction:column;gap:6px;padding-top:8px;margin-top:2px;border-top:1px solid var(--line)}
-.meter.trip i{background:var(--trip)}
+.meter.trip i{background:var(--warn)}
 .meter.trip.bad i{background:var(--bad)}
 .sheet{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center}
 .sheet.centered{align-items:center;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 16px)}
@@ -1724,10 +1696,11 @@ details summary{cursor:pointer;color:var(--muted);font-size:var(--fs-sm);font-we
 /* «Заплатил и за напарника» (the account step of a trip expense): a switch row; on — the partner's name and his part under it */
 .pt{display:flex;flex-direction:column;gap:var(--sp-2)}
 .pswitch{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);width:100%;min-height:var(--h-l);background:none;border:0;padding:0;text-align:left;font-size:var(--fs-md);font-weight:500;color:var(--ink)}
-.pswitch i{flex:none;position:relative;width:51px;height:31px;border-radius:var(--r-pill);background:var(--line);border:1px solid var(--field-line);transition:background-color .2s,border-color .2s}
+.pswitch i{flex:none;position:relative;width:51px;height:31px;border-radius:var(--r-pill);background:var(--switch-off);border:1px solid var(--field-line);transition:background-color .2s,border-color .2s}
 .pswitch i::after{content:'';position:absolute;top:2px;left:2px;width:25px;height:25px;border-radius:50%;background:#FFFFFF;box-shadow:var(--shadow-knob);transition:transform .2s}
 .pswitch[aria-checked="true"] i{background:var(--trip);border-color:var(--trip)}
 .pswitch[aria-checked="true"] i::after{transform:translateX(20px)}
+:root[data-theme="dark"] :is(.pswitch[aria-checked=true] i,.evsw input:checked+i){border-color:var(--burgundy-light)}
 .ptwo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--sp-2)}
 .ptwo label{display:flex;flex-direction:column;gap:var(--sp-1);font-size:var(--fs-xs);color:var(--muted);min-width:0}
 .ptwo .phint{grid-column:1/-1;margin:0;font-size:var(--fs-xs);color:var(--muted)}
@@ -1831,9 +1804,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0}
     /* rounder corners, more room inside cards and between them. Corners: a button / field / block in a card 14, a card 20, a window 28 */
     /* type a step larger: nothing under 12, lists and reminders 15, text and buttons 16 */
     --fs-2xs:12px;--fs-base:15px;--fs-md:16px}
-  /* the black look's colours: cards lie flat on the black page, their 1px edge not seen (a window keeps its thin edge — it floats over
-     the page); spending and minuses are red, not orange (owner, 11.11.2026) */
-  :root[data-theme="dark"]{--card-line:transparent;--bad:#FF5252}
+  :root[data-theme="dark"]{--card-line:transparent}
   /* links in the black look: plain text colour with a wine underline (the wine alone is under 4.5:1 on a card and 3.7:1 on a plate); boxed buttons keep their own look */
   [data-theme="dark"] :is(.linkbtn,.wrow b.none){color:var(--ink);text-decoration:underline;text-decoration-color:var(--burgundy-light);text-underline-offset:3px}
   /* :root — the link rule above (its :is holds .wrow b.none) outweighs a plain [data-theme] rule */
@@ -1852,9 +1823,6 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0}
   /* «К оплате» in the zakat window: its red is a short straight bar as well (a 3px edge would bend round the corner) */
   :root .zdue{border-left:1px solid var(--line);background-image:linear-gradient(var(--bad),var(--bad));background-repeat:no-repeat;background-position:6px 50%;background-size:3px calc(100% - 16px)}
   :root .zdue,:root #zakatSheet .zdue{padding-left:16px}
-  /* a card with a glow («Мне должны», «Всего денег»): the glow is drawn from the card's very edge — under an edge that is not seen
-     the picture would otherwise start again, a 1px line of the far side's colour */
-  :root .debt-overview,:root .total.mtot,:root .sumcard{background-origin:border-box}
   /* a section's title looks as the month card's label: semibold, capitals, .06em, muted (owner, 10.11.2026); both 13px (owner,
      12.11.2026; 14px before). One face: the month's title of «Записи» and «Итоги» is set in the text face too */
   :root{--f-display:var(--f-body)}
@@ -1865,11 +1833,6 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0}
   :root .debt-overview-head .lbl{font-size:14px}
   /* the month's three sums on Итоги are bold, as the big sum of a tab */
   :root .mcard .mcol>b{font-weight:700}
-  /* a day's spending badge on Записи is wine, so the minus reads at a glance (the rows' sums stay plain): its ground and edge from the
-     main burgundy, its sum in the light one; «Расходы» on Итоги is in the light one, its dot too */
-  [data-theme="dark"] .recs .dayhead .num>.out{--c:var(--burgundy);color:var(--burgundy-light)}
-  [data-theme="dark"] .mcard .mout>b.neg{color:var(--burgundy-light)}
-  [data-theme="dark"] .mcard .mout>span::before{background:var(--burgundy-light)}
   /* the sum plates over each account's list on «Деньги»: 14% ground and 40% edge of the main burgundy, as every sum plate */
   [data-theme="dark"] .whead b{background:color-mix(in srgb,var(--burgundy) 14%,transparent);border-color:color-mix(in srgb,var(--burgundy) 40%,transparent)}
   :root .monthbar .title{font-size:var(--fs-lg);font-weight:600}
@@ -1882,17 +1845,8 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0}
   :root #addBox .amount span{font-size:18px}
   :root #addBox .seg{padding:3px;gap:3px}
   :root #addBox .seg button{font-size:14px;min-height:36px}
-  /* «Новая запись»: the two switches are glass with a gliding capsule too (owner, 12.11.2026), 3px inside the rim; the capsule keeps the
-     picked one's ring — «Расход» wine, «Доход» green (both at 55%), «Командировка» gold, «Личное» the plate's own light edge */
   :root #addBox .seg .sv-cap{top:3px;bottom:3px}
-  [data-theme="dark"] #addBox .seg:has(#tOut[aria-pressed="true"]) .sv-cap{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--burgundy-light) 55%,transparent)}
-  [data-theme="dark"] #addBox .seg:has(#tIn[aria-pressed="true"]) .sv-cap{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--good) 55%,transparent)}
-  [data-theme="dark"] #addBox .seg:has(#sTrip[aria-pressed="true"]) .sv-cap{box-shadow:inset 0 0 0 1.5px var(--trip)}
-  /* the night-blue look: the capsule takes the fill its picked switch had (red «Расход», green «Доход», blue «Личное», gold «Командировка») */
-  [data-theme="light"] #addBox .seg:has(#tOut[aria-pressed="true"]) .sv-cap{background:var(--seg-out)}
-  [data-theme="light"] #addBox .seg:has(#tIn[aria-pressed="true"]) .sv-cap{background:var(--seg-in)}
-  [data-theme="light"] #addBox .seg:has(#sOwn[aria-pressed="true"]) .sv-cap{background:var(--seg-own)}
-  [data-theme="light"] #addBox .seg:has(#sTrip[aria-pressed="true"]) .sv-cap{background:var(--seg-trip)}
+  [data-theme="dark"] #addBox .seg:has(:is(#tIn,#tOut,#sTrip)[aria-pressed=true]) .sv-cap{box-shadow:var(--seg-id-ring)}
   :root #addBox .chipbtn{font-size:14px;min-height:var(--h-s);padding:4px 12px}
   /* «Учёт»: единая сетка шрифтов 12/14/16/18/22 (крупное число карточки — 32, 14.11.2026) и высот 36/44, как на «Долгах» */
   :root #viewLedger h2,:root .sumcard #sumLabel{font-size:12px}
@@ -2121,7 +2075,6 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0}
 #fr .fr-sum input{width:100%;padding-right:28px;text-align:right}
 #fr .fr-sum span{position:absolute;right:11px;top:50%;transform:translateY(-50%);color:var(--muted)}
 #fr .fr-x{flex:none;width:28px;height:44px;margin-right:-8px;border:0;background:none;color:var(--muted);font-size:15px}
-#fr .fr-acc input::placeholder,#fr .amount input::placeholder{color:var(--muted);opacity:.75}
 #fr .fr-add{display:flex;flex-wrap:wrap;gap:8px}
 #fr .fr-add button,#fr .fr-q button{border:1px solid var(--field-line);background:transparent;color:var(--ink);border-radius:99px;min-height:40px;padding:6px 16px;font-size:14px;font-weight:500}
 #fr .fr-q{display:flex;gap:8px;flex-wrap:wrap}
@@ -2207,29 +2160,27 @@ html.veil:not(.locked,.asking) .lk-in{visibility:hidden}
 
 :root[data-theme="day"]{
   color-scheme:light;--bg:#F1F4F8;--surface:#fff;--ink:#17243C;--muted:#52647A;--line:#D9E1EB;--card-line:#E0E7EE;
-  --accent:#175AA7;--accent-btn:#175AA7;--accent-soft:#E0EDFF;--own:#175AA7;--good:#087352;--good-ink:#087352;
-  --bad:#B42D40;--spend:#A93245;--warn:#BA7616;--warn-ink:#845008;--in:#087352;--out:#A93245;
-  --burgundy:#96394B;--burgundy-light:#A93245;--inset:#EFF3F8;--field-line:#8A9BAD;--track:#DBE4ED;
-  --raised:#fff;--seg-ring:#738BA9;--seg-id-ring:inset 0 0 0 1px var(--seg-ring);--seg-ink:var(--ink);
-  --glass:rgb(255 255 255/.94);--glass-solid:#fff;--glass-rim:#D8E1EB;--cap-tint:#DFEBFC;--ico-on:#174D91;--tab-ico:#52647A;
+  --accent:#175AA7;--accent-btn:#175AA7;--accent-soft:#E0EDFF;--own:#175AA7;--good:#08694E;
+  --bad:#B42D40;--warn:#A56712;--warn-ink:#845008;
+  --btn-pressed:#134B8B;--switch-off:var(--field-line);
+  --sum-tint:9%;--money-tint:11%;--day-fill:7%;--day-edge:20%;
+  --seg-face:var(--surface);--seg-shadow:0 1px 5px #14233B0A,inset 0 0 0 1px var(--seg-ring);
+  --tab-face:var(--accent-soft);--active-ring:#3767A2;
+  --burgundy:#96394B;--burgundy-light:#A93245;--inset:#EFF3F8;--field-line:#72849B;--track:#DBE4ED;
+  --raised:#fff;--seg-ring:#72849B;--seg-id-ring:inset 0 0 0 1px var(--seg-ring);--seg-ink:var(--ink);
+  --glass:#FFFFFFF5;--glass-solid:#fff;--glass-rim:#D8E1EB;--cap-tint:#DFEBFC;--ico-on:#174D91;
   --toast-bg:#17243C;--toast-ink:white;--toast-link:#C7E4FF;--toast-ring:none;--scrim:rgb(17 33 55/.46);--sbar:#17243C;
   --shadow-modal:0 12px 40px rgb(22 43 70/.16);--pocket:#637892;--sber:#097644;--tbank:#876300;--vtb:#255CB6;--pillow:#6945A6;
   --p1:#285EB9;--p2:#B64620;--p3:#077051;--p4:#6546B4;--p5:#A33077;--p6:#116684;--p7:#8B6100;--p8:#52647A;--p9:#546913
 }
-:root[data-theme="day"] .sumcard{--st-ink:var(--ink)}
-:root[data-theme="day"] .acct{color:var(--muted)!important}
 :root[data-theme="day"] .lk-pad{--key:#E1E9F1}
-:root[data-theme=day] :is(#addBox .seg,#statSeg,#scopeFilter){background:var(--inset);box-shadow:none;border:0}
-:root[data-theme=day] .tabs{box-shadow:0 4px 20px #17314c1a}
-:root[data-theme=day] #addBox .submit{background:var(--accent-btn)}
-:root[data-theme=day] #addBox .submit.in{background:var(--good)}
-:root[data-theme=day] .tabs .badge{color:white;background:#9C4B13}
-:root[data-theme=day] :is(#statSeg,#scopeFilter,#addBox .seg) .sv-cap{background:white;box-shadow:0 1px 5px #14233b1a,inset 0 0 0 1px #dce5ef}
-:root[data-theme=day] .tabs .tab-cap{--cap-tint:#bddaff}
+[data-theme="day"] :is(#addBox .seg,#statSeg,#scopeFilter){border:0}
+[data-theme="day"] .tabs{box-shadow:0 4px 20px #17314C14}
+[data-theme="day"] .cap-row b{color:var(--ico-on)}
+[data-theme="day"] .tabs .badge{color:white;background:#9C4B13}
+[data-theme="day"] .numpad{box-shadow:inset 0 1px 0 var(--glass-rim),0 -8px 30px #162B4626}
 
 /* Compact typography for the five main views. Preserve uppercase section headings. */
-:root[data-theme=light]{--muted:#a8b7d1;--accent:#8cb3ff;--tab-ico:#9eb4dc;--ico-on:#c4d9ff}
-:root[data-theme=dark]{--muted:#bfb5bc;--burgundy-light:#f0849e;--ico-on:#ffb5c5}
 #viewLedger #sumLabel,#viewMoney .mtot .lbl,#viewDebts .debt-overview .lbl{font-size:13px;font-weight:600;line-height:1.28}
 #viewLedger :is(#addH,#recentH),#viewStats .bd h3,#viewDebts :is(#oweH,#debtListH),#wallets .whead h3{font-size:clamp(12px,3.55vw,14px);font-weight:600;line-height:1.25;letter-spacing:.04em;text-transform:uppercase}
 #viewMoney #moneyAsOf,#viewDebts #debtSub{font-size:13px;font-weight:400}
