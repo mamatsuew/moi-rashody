@@ -3,18 +3,21 @@
 // оплата и «Пересчитать» закята с кнопками провала ниже нисаба — 10, «+ Получено» командировочные — 2,
 // выключатели разделов и сумма командировочных — 18, первый запуск (шаги нового человека) — 5, лимит по месяцам — 8, копия перед обновлением — 3,
 // файл со старого адреса — 2,
+// архив поездок (название, среднее за день, «Все поездки») — 18,
 // срок закята заранее и «Не знаю дату» — 12, срок возврата долга — 9, итоги за год и таблицы за месяц, год и всё время — 8, свой лимит у категории — 14, с каких доходов откладывать — 12, код на вход и пароль на копию — 8,
-// один счёт уже выбран и своя плитка из «Другого» — 13, каждый на своём наборе записей;
+// поиск и фильтры в «Записях» — 16, один счёт уже выбран и своя плитка из «Другого» — 13, каждый на своём наборе записей;
 // в конце свои клавиатуры — нажатия в режиме телефона (12 проверок) — и двойное нажатие на новой записи (6 проверок).
 // Chrome без окна, временный пустой профиль, свой сервер на случайном порту, свои небольшие наборы записей,
 // часы остановлены на 20.11.2026 12:00 по Москве. Реальные данные не затрагиваются.
 // Ожидаемые суммы посчитаны руками в копейках (расчёт — в комментарии у каждой). Тест упал — приложение стало считать иначе.
-// Запуск:  node audit/tools/money-test.js [путь к index.html]
+// Запуск:  node audit/tools/money-test.js [путь к index.html] [--only=слово из названия группы]
+// Случаи раскладываются по нескольким Chrome сразу (JOBS=6), у каждого свой профиль и сервер; в конце сверяется, что выполнены все.
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const CHROME = process.env.CHROME || (process.platform === 'darwin'
   ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   : 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe');
-const PAGE = fs.readFileSync(path.resolve(process.argv[2] || path.join(__dirname, '..', '..', 'index.html')));
+const ARGS = process.argv.slice(2), ONLY = process.env.INTEGRITY_ONLY ? 'целостность' : (ARGS.find(a => a.startsWith('--only=')) || '').slice(7).toLowerCase();
+const PAGE = fs.readFileSync(path.resolve(ARGS.find(a => !a.startsWith('--')) || path.join(__dirname, '..', '..', 'index.html')));
 const at = (d, h = 9) => Date.parse(`${d}T${String(h).padStart(2, '0')}:00:00+03:00`);
 const NOW = at('2026-11-20', 12), OCT1 = at('2026-10-01', 0);
 let n = 0;
@@ -648,7 +651,13 @@ const QTHIRD = QADD('500 стрижка') + QNAME('other', 'Стрижка') + Q
 const QUICK = [
   // 3 000 − 400 − 450 − 300 = 1 850
   ['один счёт уже выбран: «Записать» готова сразу, до нажатия ничего не записано', Q1(), { picked: 'pocket', go: 'Записать −300 ₽ · Наличка', before: 2, n: 3, pocket: 1850 }, QADD('300 такси') + QSEE + `r.before=state.items.length;` + QGO],
-  ['несколько счетов: ничего не выбрано, «Записать» ждёт, как раньше', Q1(undefined, { accounts: {} }), { picked: '', go: 'ждёт', n: 2 }, QADD('300 такси') + QSEE],
+  ['несколько счетов, записей ещё нет: ничего не выбрано, «Записать» ждёт', Q1([], { accounts: {} }), { picked: '', go: 'ждёт', n: 0 }, QADD('300 такси') + QSEE],
+  ['несколько счетов: подставлен счёт прошлой такой же траты, а не самой последней записи; нажатием меняется', Q1([out('2026-11-02', 'taxi', 200, 'sber'), out('2026-11-03', 'food', 100, 'tbank')], { accounts: {} }),
+    { picked: 'sber', go: 'Записать −300 ₽ · Сбербанк', other: 'Записать −300 ₽ · Наличка', n: 3, last: 'pocket' },
+    QADD('300 такси') + QSEE + `document.querySelector('#sheetBody [data-acc="pocket"]').click();r.other=nb($('accGo').textContent);` + QGO + `r.last=[...state.items].sort((a,b)=>b.created-a.created)[0].acc;`],
+  ['такой траты ещё не было: счёт последней личной траты; командировочная трата и доход не в счёт', Q1([out('2026-11-02', 'food', 200, 'tbank'), out('2026-11-03', 't_food', 100, 'sber', { scope: 'trip' }), inc('2026-11-04', 'salary', 900, 'vtb')], { accounts: {} }),
+    { picked: 'tbank', n: 3 }, QADD('300 такси') + QSEE + `delete r.go;`],
+  ['счёт прошлой траты скрыт: ничего не выбрано', Q1([out('2026-11-02', 'taxi', 200, 'sber')], { accounts: { hidden: ['sber'] } }), { picked: '', go: 'ждёт', n: 1 }, QADD('300 такси') + QSEE],
   // 2 150 − 5 000 = −2 850
   ['один счёт, денег меньше: первое нажатие предупреждает, записи нет; второе записывает', Q1(), { warned: true, mid: 2, n: 3, pocket: -2850 },
     QADD('5000 такси') + QGO + `r.warned=!$('sheetBody').querySelector('.accwarn').hidden&&nb($('accGo').textContent).startsWith('Всё равно');r.mid=state.items.length;` + QGO],
@@ -720,13 +729,291 @@ const GUARD = [
     CODEON + `await Guard.setPass('Проба 2026 мир');$('wipeBtn').click();r.said=/код на вход, пароль на копию/.test($('wipeBtn').textContent);await w(650);$('wipeBtn').click();await w(500);r.off=!Guard.on&&!Guard.pass&&!Object.keys(localStorage).some(k=>/-(lock|pass)$/.test(k));`]
 ];
 
+// Кривой файл и мелкая разница при сверке (аудит 27.12.2026). [что проверяем, набор, что ждём, что нажать]
+const FILE1 = o => `JSON.stringify({app:'moi-rashody',version:1,settings:state.settings,debts:${o.debts ? JSON.stringify(o.debts) : 'state.debts'},items:[...state.items,...${JSON.stringify(o.items || [])}]})`;
+const LOAD = o => PICK(FILE1(o)) + `r.ask=nb($('restoreBtn').textContent);r.msg=$('toast').hidden?'':nb($('toast').textContent);`, YES = `await w(650);$('restoreBtn').click();await w(500);`;
+const NO = why => ({ msg: `Копия не загружена: у записи № 2 ${why}. Текущие данные не изменились.`, items: 1, sber: 49300, total: 159300 });
+const ONE = AS([{ ...rec('2026-11-05', { type: 'out', cat: 'taxi', amount: 700, acc: 'sber' }), id: 'x1' }]), bad1 = o => LOAD({ items: [{ id: 'x2', date: '2026-11-06', created: at('2026-11-06'), amount: 5000, ...o }] });
+const SBER = v => `document.querySelector('.wrow[data-w="sber"]').click();await w(700);$('wInput').value='${v}';$('wForm').requestSubmit();await w(500);`;
+const CROOKED = [
+  ['та же запись дважды (один номер) — отказ, данные те же', ONE, NO('повторяется идентификатор «x1»'), LOAD({ items: [{ ...ONE.items[0] }] })],
+  ['две одинаковые покупки с разными номерами — обе остаются: 1 400 ₽', ONE, { items: 2, sber: 48600, spent: 1400 }, LOAD({ items: [{ ...ONE.items[0], id: 'x2' }] }) + YES],
+  ['одна и та же копия загружена дважды — ничего не удвоилось', ONE, { items: 1, sber: 49300, spent: 700 }, LOAD({}) + YES + `await w(700);` + LOAD({}) + YES],
+  ['перевод без отправителя — отказ, данные те же', ONE, NO('для перевода нужны два разных счёта из копии'), bad1({ type: 'transfer', to: 'sber' })],
+  ['перевод без получателя — отказ', ONE, NO('для перевода нужны два разных счёта из копии'), bad1({ type: 'transfer', from: 'sber', to: ' ' })],
+  ['перевод на тот же счёт — отказ', ONE, NO('для перевода нужны два разных счёта из копии'), bad1({ type: 'transfer', from: 'sber', to: 'sber' })],
+  ['перевод с минусом — отказ', ONE, NO('неверная сумма «-5000»'), bad1({ type: 'transfer', from: 'sber', to: 'tbank', amount: -5000 })],
+  ['неизвестный вид операции — отказ, а не трата', ONE, NO('неизвестный тип операции «loan»'), bad1({ type: 'loan', acc: 'sber' })],
+  ['долг без стороны — отказ', ONE, NO('неверное направление долга «abc»'), bad1({ type: 'debt', dir: 'abc', acc: 'sber' })],
+  ['перевод на 0 ₽ (починенная сумма) загружается', ONE, { items: 2, sber: 49300 },
+    LOAD({ items: [{ id: 'x2', type: 'transfer', from: 'sber', to: 'tbank', amount: 0, date: '2026-11-06', created: at('2026-11-06') }] }) + YES],
+  ['перевод на счёт, которого нет в копии, — отказ (счёт с записями приложение удалить не даёт)', ONE, NO('для перевода нужны два разных счёта из копии'), bad1({ type: 'transfer', from: 'sber', to: 'adeleted', amount: 1000 })],
+  ['два разных долга под одним номером — отказ', ONE, { msg: 'Копия не загружена: у долга № 2 повторяется идентификатор «d1». Текущие данные не изменились.', items: 1 },
+    LOAD({ debts: [{ id: 'd1', name: 'А', amount: 100, date: '2026-11-02' }, { id: 'd1', name: 'Б', amount: 200, date: '2026-11-02' }] })],
+  ['слишком большая копия не поместилась: прежние данные «на шаг назад» целы', ONE, { back: true, same: true, items: 1 },
+    LOAD({}) + YES + `await w(700);const was=localStorage.getItem('expenses-v1-prev');const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='expenses-v1'&&v.length>4000)throw new DOMException('x','QuotaExceededError');return set.call(this,k,v)};`
+    + LOAD({ items: [...Array(60)].map((_, k) => ({ ...ONE.items[0], id: 'y' + k })) }) + YES + `Storage.prototype.setItem=set;r.back=!$('prevBtn').hidden;r.same=localStorage.getItem('expenses-v1-prev')===was;`],
+  ['сверка с разницей 0,99 ₽: сказано, на сколько поправлено', ONE, { msg: 'Сбербанк: 49 299,01 ₽ — поправлено на −0,99 ₽Отменить', sber: 49299.01, items: 1 }, `setTab('money');` + SBER('49299,01') + `r.msg=nb($('toast').textContent);`],
+  ['и «Отменить» возвращает прежний остаток', ONE, { sber: 49300, items: 1 }, `setTab('money');` + SBER('49299,01') + `await w(300);$('toast').querySelector('.undo').click();await w(400);`],
+  ['«3₽00» в остатке счёта не 300 ₽: ошибка под полем', ONE, { sber: 49300, err: true }, `setTab('money');` + SBER('3₽00') + `r.err=!$('wErr').hidden;`]
+];
+const CRGOT = `renderWallets();const num=s=>+String(s).replace(/[^\\d,−-]/g,'').replace('−','-').replace(',','.');return {...(window.__r||{}),items:state.items.length,sber:walletValue('sber'),spent:num($('allOut')._full??$('allOut').textContent),total:num($('moneyTotal').textContent)}`;
+
+// Окно цифр (27.12.2026): «Свободно», «Вложено и прибыль», калькулятор, «За любой срок», «Сравнение» с 1 по N число. На часах 20.11.2026.
+// На счетах 1 октября: Сбер 50 000, Т-Банк 10 000, брокер 100 000, копильник 0. [что проверяем, набор, что ждём, что нажать]
+const FREE = `const f=freeNow();r.free=f&&f.free;r.have=f&&f.have;`, INV = (id, x = '') => `{const v=invOf('${id}');Object.assign(r,{put:v.put,out:v.out,cur:v.cur,gain:v.gain,hand:v.hand,kept:v.kept,pct:v.pct===null?null:Math.round(v.pct*100)/100${x}})}`;
+const RNG = (o, x = '') => `openInfo(${JSON.stringify({ k: 'range', ...o })});await w(60);{const R=rangeOf(state.info),S=rangeStats(R.from,R.to),P=rangeStats(R.pf,R.pt);Object.assign(r,{d:[R.from,R.to,R.pf,R.pt].join(' '),out:S.out,inc:S.inc,pout:P.out${x}})}`;
+const FIG = [
+  // 50 000 + 10 000 = 60 000; брокер и копильник не в счёт
+  ['«Свободно»: только карты и наличные, без накоплений', AS([]), { free: 60000, have: 60000, line: 'Свободно 60 000 ₽ ›' }, FREE + `r.line=nb($('freeOpen').textContent);`],
+  // на руках 28 500 − 13 000 = 15 500 командировочных; Т-Банк 10 000 + 15 500 = 25 500; 75 500 − 15 500 = 60 000
+  ['командировочные вычтены один раз', AS([inc('2026-11-01', 't_allow', 28500, 'tbank', trip), out('2026-11-03', 't_flat', 13000, 'tbank', trip)]), { free: 60000, have: 75500 }, FREE],
+  // 30 000,50 дохода: Сбер 80 000,50, на брокер 3 000,05; «я должен» 7 000 − 2 000 = 5 000; 90 000,50 − 3 000,05 − 5 000 = 82 000,45
+  ['не отложено на брокер и «я должен» вычтены до копейки', { ...AS([inc('2026-11-05', 'salary', 30000.5, 'sber')]), debts: [{ id: 'm1', name: 'А', amount: 7000, returned: 2000, date: '2026-10-01', note: '', mine: true, created: at('2026-10-01') }] }, { free: 82000.45, have: 90000.5 }, FREE],
+  // 31-е число, пропущен октябрь: 31 октября и 30 ноября — два платежа по 700; декабрьский и приостановленный — нет
+  ['повторяющиеся: два за октябрь и ноябрь, следующий месяц и доход не в счёт', AS([], { every: [EV('2026-10-31', { day: 31 }), EV('2026-12-05', { id: 'e2' }), EV('2026-11-25', { id: 'e3', type: 'in', cat: 'salary' })] }), { free: 58600, have: 60000 }, FREE],
+  ['Т-Банк выключен в окне — его 10 000 не свободны; последний счёт выключить нельзя', AS([]), { free: 50000, have: 50000, off: 'cash,tbank' }, `openInfo({k:'free'});await w(60);document.querySelector('[data-fo="tbank"]').click();await w(300);document.querySelector('[data-fo="sber"]').click();await w(300);r.off=freeOff().join();` + FREE],
+  // 100 000 + 10 000 вложено; вписано 113 000 — прибыль 3 000; доход месяца и лимит не тронуты
+  ['вложения: перевёл 10 000, вписал новую сумму — прибыль 3 000, не доход', { ...AS([tr('2026-10-25', 10000, 'sber', 'broker')]) }, { put: 110000, out: 0, cur: 113000, gain: 3000, hand: 0, kept: 3000, pct: 2.73, items: 1 },
+    `setTab('money');document.querySelector('.wrow[data-w="broker"]').click();await w(700);$('wInput').value='113000';$('wForm').requestSubmit();await w(700);$('rcFix').click();await w(500);r.items=state.items.length;` + INV('broker')],
+  // после 113 000 снято 5 000: сейчас 108 000; прибыль 108 000 + 5 000 − 110 000 = 3 000, вся на руках, 2 000 — свои
+  ['снято больше прибыли: сначала прибыль, потом свои', (s => ({ ...s, settings: { ...s.settings, wallets: { ...s.settings.wallets, broker: { amount: 113000, at: at('2026-11-10'), hist: [{ amount: 100000, at: OCT1 }] } } } }))(AS([tr('2026-10-25', 10000, 'sber', 'broker'), tr('2026-11-15', 5000, 'broker', 'sber')])), { put: 110000, out: 5000, cur: 108000, gain: 3000, hand: 3000, kept: 0, pct: 2.73 }, INV('broker')],
+  // зарплата на копильник — свои 20 000; проценты 150,55 — прибыль
+  ['зарплата на накопительный счёт — вложено, проценты — прибыль', AS([inc('2026-11-05', 'salary', 20000, 'piggy'), inc('2026-11-06', 'interest', 150.55, 'piggy')]), { put: 20000, out: 0, cur: 20150.55, gain: 150.55, hand: 0, kept: 150.55, pct: 0.75 }, INV('piggy')],
+  // вписал «вложено 90 000»: 100 000 − 90 000 = 10 000; потом «Отменить»
+  ['«Вложено другое»: 90 000 → прибыль 10 000; сумма счёта та же; «Отменить» возвращает', AS([]), { put: 90000, out: 0, cur: 100000, gain: 10000, hand: 0, kept: 10000, pct: 11.11, undo: 0 },
+    `openInfo({k:'inv',id:'broker'});await w(60);$('invEd').click();$('invPut').value='90 000';$('invForm').requestSubmit();await w(400);` + INV('broker') + `$('toast').querySelector('.undo').click();await w(400);r.undo=invOf('broker').gain;`],
+  // 100 000: +2 000 = 102 000 + 10 000; +2 240 = 114 240 + 10 000 = 124 240; без реинвеста 2 000 + 2 200 = 4 200 на руки, на счёте 120 000
+  ['калькулятор: два месяца по 2 %, добавляя 10 000, с реинвестом и без', AS([]), { a: '124240 120000 0 4240', b: '120000 120000 4200 4200', items: 0 }, `for(const [k,g] of [['a',true],['b',false]]){const x=calcGrow(100000,10000,2,2,g);r[k]=[x.end,x.put,x.hand,x.gain].join(' ')}r.items=state.items.length;`],
+  // 1–20 ноября против 1–20 октября: 25 октября в сравнение не попадает
+  ['месяц против тех же чисел прошлого', AS([out('2026-10-01', 'taxi', 100, 'sber'), out('2026-10-20', 'taxi', 50.5, 'sber'), out('2026-10-25', 'taxi', 999, 'sber'), out('2026-11-20', 'taxi', 300.75, 'sber'), out('2026-11-21', 'taxi', 77, 'sber')]),
+    { d: '2026-11-01 2026-11-20 2026-10-01 2026-10-20', out: 300.75, inc: 0, pout: 150.5, bars: 20, say: true }, RNG({ p: 'month' }) + `r.bars=document.querySelectorAll('[data-ib]').length;r.say=/больше на 150,25 ₽ \\(\\+99,8 %\\)/.test(nb($('infoBox').textContent));`],
+  ['записей раньше нет — сравнения нет, процентов тоже', AS([out('2026-11-10', 'taxi', 300, 'sber')]), { d: '2026-01-01 2026-11-20 2025-01-01 2025-11-20', out: 300, inc: 0, pout: 0, no: true }, RNG({ p: 'year' }) + `r.no=/Сравнить не с чем: записи начинаются с 10 ноября/.test(nb($('infoBox').textContent))&&!/Против/.test($('infoBox').textContent);`],
+  // 16 ноября 2026 — понедельник
+  ['неделя с понедельника; переводы, долги и командировочные мимо', AS([out('2026-11-15', 'taxi', 11, 'sber'), out('2026-11-16', 'taxi', 22, 'sber'), tr('2026-11-17', 5000, 'sber', 'tbank'), rec('2026-11-17', { type: 'debt', dir: 'out', amount: 900, acc: 'sber', label: 'Дал в долг: А' }), out('2026-11-18', 't_flat', 700, 'tbank', trip), inc('2026-11-17', 't_allow', 1000, 'tbank', trip)]), { d: '2026-11-16 2026-11-20 2026-11-09 2026-11-13', out: 22, inc: 0, pout: 0 }, RNG({ p: 'week' })],
+  ['свои даты: 10 дней против 10 дней до них; перепутанные — ошибка словами', AS([out('2026-10-31', 'taxi', 5, 'sber'), out('2026-11-01', 'taxi', 7, 'sber'), out('2026-11-10', 'taxi', 8, 'sber'), out('2026-11-11', 'taxi', 9, 'sber')]), { d: '2026-11-01 2026-11-10 2026-10-22 2026-10-31', out: 15, inc: 0, pout: 5, err: true },
+    RNG({ p: 'own', from: '2026-11-01', to: '2026-11-10' }) + `$('irF').value='2026-11-15';$('irF').onchange();await w(60);r.err=/Первый день — позже последнего/.test($('infoBox').textContent);`],
+  // перерасход идущей командировки — та же трата, что в «Итогах»: месяцы и любой срок обязаны совпасть до копейки
+  ['любой срок сходится с «Итогами за год» и месяцами, с перерасходом командировки', SEED, { yr: true, ms: true, sum: true }, `{const y=yearStats(2026);const S=rangeStats('2026-01-01','2026-12-31');r.yr=S.out===y.out&&S.inc===y.inc;r.ms=y.months.every(m=>{const x=rangeStats(m.k+'-01',m.k+'-31');return x.out===m.out&&x.inc===m.inc});r.sum=r2(rangeBars('2026-01-01','2026-12-31',S.outs).reduce((a,b)=>a+b.v,0))===S.out}`],
+  // октябрь: 100 + 50,50 + 999 = 1 149,50; по 20-е — 150,50, в таблице целые рубли: 151; разница +149
+  ['«Сравнение»: переключатель берёт оба месяца с 1 по 20 число и обратно', AS([out('2026-10-01', 'taxi', 100, 'sber'), out('2026-10-20', 'taxi', 50.5, 'sber'), out('2026-10-25', 'taxi', 999, 'sber'), out('2026-11-20', 'taxi', 300, 'sber')]), { a: false, b: true, c: false, eq: 150.5, all: 1149.5 },
+    `setTab('stats');state.statTab='compare';render();const T=()=>/Траты в лимит300151[+]149/.test(nb($('cmp').textContent).replace(/\\u00ad/g,''));r.a=T();$('cmpEq').click();r.b=T();$('cmpEq').click();r.c=T();r.eq=monthStats('2026-10',20).lim;r.all=monthStats('2026-10').lim;`],
+  ['настройки окна целы в копии и после её загрузки', AS([], { freeOff: ['cash', 'tbank'], inv: { broker: { put: 90000, at: at('2026-11-10'), day: '2026-11-10' } } }), { free: 50000, have: 50000, gain: 10000 }, `await w(100);` + PICK(FILE1({})) + `await w(650);$('restoreBtn').click();await w(500);` + FREE + `r.gain=invOf('broker').gain;`]
+];
+// Окно «Повторяющиеся платежи» (27.12.2026): всё через настоящие кнопки. На часах 20.11.2026, на Сбере 50 000 с 1 октября, лимит 30 000. off:1 — на паузе.
+// [что проверяем, набор, что ждём, что нажать]
+const EVR = (id, date, o) => ({ id, note: 'Интернет', date, created: at(date), type: 'out', cat: 'subs', amount: 700, acc: 'sber', ev: 'etest1', ...o });
+const EVW = EVGO + `const all=()=>(state.settings.every||[]).map(x=>[x.id.slice(-1),x.next,x.day,x.amount,x.acc,x.off?'пауза':''].join(' ').trim()).join(), txt=()=>nb($('sheetBody').innerText).replace(/\\s+/g,' ').trim();
+  const list=async()=>{setTab('money');await w(300);await go('#evAllOpen')}, row=async(id='etest1')=>{await list();await go('[data-evr="'+id+'"]')}, sub=async()=>{$('evEdit').requestSubmit();await w(900)};`;
+const EVTRIO = [EV('2026-12-05', { amount: 500.35 }), EV('2026-12-10', { id: 'etest2', note: 'Музыка', amount: 299.65, acc: '' }), EV('2026-12-01', { id: 'etest3', note: 'Зал', amount: 3500, off: 1 }), EV('2026-12-15', { id: 'etest4', type: 'in', cat: 'salary', note: '', amount: 60000 })];
+const EVWIN = [
+  // 500,35 + 299,65 = 800,00: «Зал» на паузе не считается, зарплата — отдельной строкой
+  ['сумма в месяц без паузы, доходы отдельно; пауза — последней строкой', EVS(EVTRIO), { shown: true, text: 'Расходы в месяц: 800 ₽ Доходы в месяц: 60 000 ₽ 📱 Интернет каждое 5-е · Сбербанк · следующий 5 дек −500,35 ₽ 📱 Музыка каждое 10-е · следующий 10 дек −299,65 ₽ 💼 Зарплата каждое 15-е · Сбербанк · следующий 15 дек +60 000 ₽ 📱 Зал каждое 1-е · Сбербанк · на паузе −3 500 ₽', sber: 50000, left: 30000 },
+    EVW + `r.shown=!$('evAllOpen').hidden;await list();r.text=txt();`],
+  ['повторов нет — строки на «Деньгах» нет', EVS([]), { shown: false }, EVW + `r.shown=!$('evAllOpen').hidden;`],
+  ['новая сумма, счёт и число: декабрь не пропущен, записей не прибавилось', EVS([EV('2026-12-05')], [EVR('n1', '2026-11-05')]), { all: '1 2026-12-20 20 812.35 pocket', back: true, recs: ['2026-11-05 out 700 sber'], sber: 49300, left: 29300 },
+    EVW + `await row();put($('evSum'),'812,35');put($('evDayIn'),'20');$('evAccIn').value='pocket';await sub();r.all=all();r.back=!!$('evRows');`],
+  ['число раньше сегодняшнего, а платёж этого месяца уже записан: следующий — в декабре', EVS([EV('2026-12-15')], [EVR('n1', '2026-11-15')]), { all: '1 2026-12-03 3 700 sber', card: '' }, EVW + `await row();put($('evDayIn'),'3');await sub();r.all=all();`],
+  ['запись стоит позже нового числа в том же месяце: месяц не спрашивается второй раз', EVS([EV('2026-11-25')], [EVR('n1', '2026-11-18')]), { all: '1 2026-12-10 10 700 sber', card: '' }, EVW + `await row();put($('evDayIn'),'10');await sub();r.all=all();`],
+  ['число 0, 32 и буквы, сумма 0: ошибка под полями, ничего не изменилось', EVS([EV('2026-12-05')]), { errs: [true, true, true, true], all: '1 2026-12-05 5 700 sber' },
+    EVW + `await row();r.errs=[];for(const [d,v] of [['0','700'],['32','700'],['5а','700'],['5','0']]){put($('evDayIn'),d);put($('evSum'),v);await sub();r.errs.push(!!$('evEdit')&&!$('evEErr').hidden)}r.all=all();`],
+  // пауза с 15 ноября, часы — на 10 февраля 2027: ноябрь, декабрь и январь не спрашиваются, следующий — 15 февраля
+  ['пауза: карточки нет; через три месяца «Возобновить» — ближайшая дата, прошедшие не предлагаются', EVS([EV('2026-11-15')]), { before: true, off: '1 2026-11-15 15 700 sber пауза', quiet: true, all: '1 2027-02-15 15 700 sber', card: '', recs: [] },
+    EVW + `r.before=!!$('evGo');await row();await go('#evPause',900);r.off=all();closeSheet();await w(700);` + ZCLOCK('2027-02-10T12:00:00+03:00') + `r.quiet=!$('evGo');await row();await go('#evPause',900);r.all=all();`],
+  ['«Отменить» после паузы и после «Возобновить»: дата и пауза как были', EVS([EV('2026-11-15')]), { a: '1 2026-11-15 15 700 sber', b: '1 2026-11-15 15 700 sber пауза' },
+    EVW + `await row();await go('#evPause',900);await go('#toast .undo',900);r.a=all();closeSheet();await w(700);await row();await go('#evPause',900);closeSheet();await w(700);await row();await go('#evPause',900);await go('#toast .undo',900);r.b=all();`],
+  ['«Больше не повторять»: записи целы, окно закрылось; «Отменить» возвращает повтор', EVS([EV('2026-12-05')], [EVR('n1', '2026-11-05')]), { gone: '', win: false, all: '1 2026-12-05 5 700 sber', recs: ['2026-11-05 out 700 sber'], sber: 49300 },
+    EVW + `await row();await go('#evEnd',1000);r.gone=all();r.win=!$('sheet').hidden;await go('#toast .undo',900);r.all=all();`],
+  // 700 + 650,50 + 700 = 2 050,50; чужая запись 999 не входит
+  ['«Прошлые платежи»: свёрнуты, новые сверху, итог; чужих записей нет', EVS([EV('2026-12-05')], [EVR('n1', '2026-09-05'), EVR('n2', '2026-10-05', { amount: 650.5 }), EVR('n3', '2026-11-05'), EVR('n4', '2026-11-06', { amount: 999, ev: undefined })]), { shut: true, text: 'Прошлые платежи (3) 5 ноября 700 ₽ 5 октября 650,50 ₽ 5 сентября 700 ₽ Всего 2 050,50 ₽' },
+    EVW + `await row();const h=document.querySelector('.evhist');r.shut=!h.open;h.querySelector('summary').click();await w(200);r.text=nb(h.innerText).replace(/\\s+/g,' ').trim();`],
+  // 50 000 − 700 вручную; второе «Записать» — в окне, не запрещено: ещё −700
+  ['тот же платёж уже записан вручную: «Записать» открывает окно со строкой, записи нет; там — записывает', EVS([EV('2026-11-15')], [EVR('n1', '2026-11-05', { ev: undefined })]), { line: 'Похожая запись уже есть: 5 нояб, 700 ₽', n: 1, other: true, same: false, recs: ['2026-11-05 out 700 sber', '2026-11-15 out 700 sber'], sber: 48600 },
+    EVW + `await go('#evGo');r.line=nb($('evTwinL').textContent);r.n=state.items.length;put($('evAmt'),'701');r.other=$('evTwinL').hidden;put($('evAmt'),'700');r.same=$('evTwinL').hidden;$('evForm').requestSubmit();await w(900);`],
+  ['не похожи: другой месяц, другая сумма, другой повтор, «Другое» с другим названием — пишет сразу', EVS([EV('2026-11-15', { cat: 'other', label: 'Няня', note: '' }), EV('2026-12-15', { id: 'etest2', cat: 'other', label: 'Няня' })],
+    [EVR('n1', '2026-10-05', { cat: 'other', label: 'Няня', ev: undefined }), EVR('n2', '2026-11-05', { cat: 'other', label: 'Няня', amount: 701, ev: undefined }), EVR('n3', '2026-11-15', { cat: 'other', label: 'Няня', ev: 'etest2' }), EVR('n4', '2026-11-05', { cat: 'other', label: 'Подарок', ev: undefined })]), { n: 5, win: false },
+    EVW + `await go('#evGo',900);r.n=state.items.length;r.win=!$('sheet').hidden;`],
+  ['удалена последняя запись из двух: месяц снова ждёт; «Отменить» — как было', EVS([EV('2026-12-15')], [EVR('n1', '2026-10-15'), EVR('n2', '2026-11-15')]), { del: '1 2026-11-15 15 700 sber', wait: true, msg: 'Запись удалена · платёж снова ждёт записиОтменить', all: '1 2026-12-15 15 700 sber', recs: ['2026-10-15 out 700 sber', '2026-11-15 out 700 sber'], card: '' },
+    EVW + `await go('#recent [data-act="n2"]');await go('#recent [data-id="n2"]');await go('#recent [data-id="n2"]',900);r.del=all();r.wait=!!$('evGo');r.msg=nb($('toast').textContent);await go('#toast .undo',900);r.all=all();`],
+  ['удалена не последняя запись: дата следующего та же', EVS([EV('2026-12-15')], [EVR('n1', '2026-10-15'), EVR('n2', '2026-11-15')]), { all: '1 2026-12-15 15 700 sber', card: '' }, EVW + `await delItem('n1');render();await w(300);r.all=all();`],
+  ['31-е: 31 января → 28 февраля → 31 марта', EVS([EV('2027-01-31')]), { recs: ['2027-01-31 out 700 sber', '2027-02-28 out 700 sber', '2027-03-31 out 700 sber'], next: ['2027-04-30 700'], card: '' }, EVW + ZCLOCK('2027-04-10T12:00:00+03:00') + `for(let i=0;i<3;i++)await go('#evGo',900);`],
+  ['високосный 2028-й: 31 января → 29 февраля', EVS([EV('2028-01-31')]), { recs: ['2028-01-31 out 700 sber'], next: ['2028-02-29 700'] }, EVW + ZCLOCK('2028-02-10T12:00:00+03:00') + `await go('#evGo',900);`],
+  ['число меняется на 31 в феврале: 28 февраля, потом 31 марта', EVS([EV('2027-02-10')], [EVR('n1', '2027-01-10')]), { a: '1 2027-02-28 31 700 sber', b: '1 2027-03-31 31 700 sber' },
+    EVW + ZCLOCK('2027-02-05T12:00:00+03:00') + `await row();put($('evDayIn'),'31');await sub();r.a=all();closeSheet();await w(700);` + ZCLOCK('2027-02-28T12:00:00+03:00') + `await go('#evGo',900);r.b=all();`],
+  ['сумма из окна не сбивается правкой комментария записи, пауза тоже', EVS([EV('2026-12-05', { amount: 900, off: 1 })], [EVR('n1', '2026-11-05')]), { all: '1 2026-12-05 5 900 sber пауза' }, EVW + `await edit(e=>put(e.note,'Интернет дома'));r.all=all();`],
+  ['копия туда и обратно: пауза на месте; старая копия без неё — повтор идёт', EVS([EV('2026-12-05', { off: 1 }), EV('2026-12-10', { id: 'etest2' })], [EVR('n1', '2026-11-05')]), { copy: [1, null], keys: false, all: '1 2026-12-05 5 700 sber пауза,2 2026-12-10 10 700 sber' },
+    EVW + `const f=JSON.stringify({app:'moi-rashody',version:1,items:state.items,debts:[],settings:state.settings}), n=normBackup(JSON.parse(f)).settings.every;r.copy=n.map(x=>x.off??null);r.keys='off' in n[1];
+    const dt=new DataTransfer();dt.items.add(new File([f],'k.json',{type:'application/json'}));$('restoreFile').files=dt.files;$('restoreFile').dispatchEvent(new Event('change'));await w(900);$('restoreBtn').click();await w(900);r.all=all();`]
+];
+// Поиск и фильтры в «Записях»: условия — «и», итог — по всем найденным, а не по показанным 100. [что проверяем, набор, что ждём, что нажать]
+const FNOTE = { note: 'Магнит' };
+const FSEED = { items: [out('2026-09-05', 'grocery', 1200.5, 'sber', FNOTE), out('2026-10-10', 'taxi', 500, 'tbank', { note: 'магнит обратно' }), tr('2026-11-02', 3000, 'sber', 'tbank'),
+    inc('2026-11-03', 'side', 700, 'sber', FNOTE), out('2026-11-05', 't_grocery', 2000, 'tbank', { ...trip, ...FNOTE }), inc('2026-11-01', 't_allow', 28500, 'tbank', trip), tr('2026-11-10', 1000, 'vtb', 'broker'),
+    out('2026-11-11', 'snack', 499.99, 'pocket'), out('2026-11-12', 'snack', 700.01, 'pocket'),
+    rec('2026-11-06', { type: 'debt', dir: 'out', amount: 5000, acc: 'pocket', label: 'Дал в долг: Тест', debt: 'd1' }), rec('2026-11-18', { type: 'debt', dir: 'back', amount: 1500.25, acc: 'pocket', label: 'Возврат долга: Тест', debt: 'd1' })],
+  debts: [{ id: 'd1', name: 'Тест', amount: 5000, returned: 1500.25, date: '2026-11-06', note: '', created: at('2026-11-06') }],
+  settings: { budget: 30000, limitSet: true, lastBackup: NOW, wallets: { sber: { amount: 50000, at: OCT1 } } } };
+FSEED.items[2].note = 'магнит';
+const FMANY = { ...FSEED, items: [...Array(160)].map((_, k) => ({ ...out('2026-11-05', 'taxi', 10.1, 'sber', { note: 'много' }), created: at('2026-11-05') + k * 1000 })) };
+const FPAIR = TS([{ ...tp('2026-11-03', 't_flat', 7500), created: at('2026-11-03', 10) }, rec('2026-11-03', { type: 'debt', dir: 'out', amount: 7500, acc: 'tbank', label: 'Дал в долг: Ислам', debt: 'p1', created: at('2026-11-03', 10) })],
+  [{ id: 'p1', name: 'Ислам', amount: 7500, returned: 0, date: '2026-11-03', note: 'командировка: Квартира', trip: 1, created: at('2026-11-03', 10) }]);
+const FOPEN = `setTab('history');await w(500);$('findOpen').click();await w(500);`, FTEXT = t => `$('findQ').value='${t}';$('findQ').dispatchEvent(new Event('input',{bubbles:true}));`;
+// окно «Фильтры»: поля, затем «Показать»
+const FPUT = o => `$('fltBtn').click();await w(500);{const E=$('fltForm').elements;for(const [k,v] of Object.entries(${JSON.stringify(o)})){E[k].value=v;E[k].dispatchEvent(new Event('input',{bubbles:true}));E[k].dispatchEvent(new Event('change',{bubbles:true}))}}$('fltForm').querySelector('.submit').click();await w(700);`;
+const FSUM = k => `r.${k}=nb(document.querySelector('#findList .find-count')?.textContent||$('findList').textContent);`, FERR = k => `r.${k}=[...$('fltForm').querySelectorAll('.err:not([hidden])')].map(x=>nb(x.textContent)).join('|');`;
+const FIND = [
+  ['слово без фильтров: расходы, доходы, командировка и переводы отдельно', FSEED, { a: 'Найдено 5 · расходы 1 700,50 ₽ · доходы 700 ₽ · командировка 2 000 ₽ · переводы 3 000 ₽', chips: '' }, FOPEN + FTEXT('магнит') + FSUM('a')],
+  ['слово и тип «Расходы»: 1 200,50 + 500, командировка отдельно', FSEED, { a: 'Найдено 3 · расходы 1 700,50 ₽ · командировка 2 000 ₽', chips: 'Расходы✕', n: '1' }, FOPEN + FTEXT('магнит') + FPUT({ t: 'out' }) + FSUM('a')],
+  ['счёт у перевода — любая из двух сторон', FSEED, { a: 'Найдено 1 · переводы 3 000 ₽', b: 'Найдено 1 · переводы 3 000 ₽', c: 'Найдено 1 · переводы 1 000 ₽', n: '2' },
+    FOPEN + FPUT({ t: 'tr', af: 'sber' }) + FSUM('a') + FPUT({ af: 'tbank' }) + FSUM('b') + FPUT({ af: 'broker' }) + FSUM('c')],
+  ['сумма от 500 до 700: границы входят, 499,99 и 700,01 — нет', FSEED, { a: 'Найдено 2 · расходы 500 ₽ · доходы 700 ₽', chips: '500 – 700 ₽✕' }, FOPEN + FPUT({ min: '500', max: '700' }) + FSUM('a')],
+  ['период со 2 по 5 ноября: оба дня входят', FSEED, { a: 'Найдено 3 · доходы 700 ₽ · командировка 2 000 ₽ · переводы 3 000 ₽', chips: '2 ноября – 5 ноября✕' }, FOPEN + FPUT({ from: '2026-11-02', to: '2026-11-05' }) + FSUM('a')],
+  ['«Командировка»: потрачено и выдано порознь; «Личные» с типом «Расходы»: 1 200,50 + 500 + 499,99 + 700,01', FSEED, { a: 'Найдено 2 · командировка 2 000 ₽ · выдано на командировку 28 500 ₽', b: 'Найдено 4 · расходы 2 900,50 ₽' },
+    FOPEN + FPUT({ sf: 'trip' }) + FSUM('a') + FPUT({ sf: 'own', t: 'out' }) + FSUM('b')],
+  ['трата с минусом (возврат покупки; пока только в памяти — хранилище её не держит) уменьшает расходы: 1 200,50 − 200,25', FSEED, { a: 'Найдено 2 · расходы 1 000,25 ₽', chips: 'Продукты✕' }, `state.items=[...state.items,{...state.items[0],id:'neg',amount:-200.25,date:'2026-11-13'}];` + FOPEN + FPUT({ cat: 'grocery' }) + FSUM('a')],
+  ['категория «Брокер» находит перевод на брокерский счёт', FSEED, { a: 'Найдено 1 · переводы 1 000 ₽' }, FOPEN + FPUT({ cat: 'broker' }) + FSUM('a')],
+  ['долги не в расходах: дано и получено порознь', FSEED, { a: 'Найдено 2 · долги −5 000 ₽ и +1 500,25 ₽', off: true }, FOPEN + FPUT({ t: 'debt' }) + FSUM('a') + `$('fltBtn').click();await w(500);r.off=$('fltForm').elements.cat.disabled;`],
+  ['за двоих 15 000: сумма находит общую строку, «Долги» — только долю напарника', FPAIR, { a: 'Найдено 1 · командировка 7 500 ₽ · долги −7 500 ₽', b: 'Ничего не найдено. Попробуйте убрать часть фильтров.', c: 'Найдено 1 · долги −7 500 ₽' },
+    FOPEN + FPUT({ min: '15000', max: '15000' }) + FSUM('a') + FPUT({ t: 'debt' }) + FSUM('b') + FPUT({ min: '', max: '' }) + FSUM('c')],
+  ['найдено 160 по 10,10: итог 1 616 ₽ по всем, показано 100, потом все', FMANY, { a: 'Найдено 160 · расходы 1 616 ₽', shown: 100, b: 'Найдено 160 · расходы 1 616 ₽', all: 160 },
+    FOPEN + FPUT({ t: 'out' }) + FSUM('a') + `r.shown=$('findList').querySelectorAll('.item').length;$('findMore').click();await w(300);r.all=$('findList').querySelectorAll('.item').length;` + FSUM('b')],
+  ['✕ на чипе снимает только его; «Сбросить» снимает всё', FSEED, { a: 'Сбербанк✕', b: 'Найдено 3 · расходы 1 200,50 ₽ · доходы 700 ₽ · переводы 3 000 ₽', c: 'Ищет по всем месяцам: название, категория, комментарий, сумма.', chips: '', n: '', win: false },
+    FOPEN + FPUT({ t: 'out', af: 'sber' }) + `$('findFlt').querySelector('button').click();await w(500);r.a=$('findFlt').textContent;` + FSUM('b') + `$('fltBtn').click();await w(500);$('fltReset').click();await w(700);` + FSUM('c')],
+  ['неверный диапазон и не число: ошибка под полем, прежние фильтры на месте', FSEED, { a: '«От» больше, чем «до».', b: 'Введите сумму числом, не больше двух знаков после запятой: 15 000,50.', c: '«С» позже, чем «по».', chips: 'Доходы✕', win: true },
+    FOPEN + FPUT({ t: 'in' }) + FPUT({ min: '700', max: '500' }) + FERR('a') + `$('fltModal').querySelector('.dp-x').click();await w(700);` + FPUT({ min: '12abc' }) + FERR('b') + `$('fltModal').querySelector('.dp-x').click();await w(700);` + FPUT({ from: '2026-11-05', to: '2026-11-02' }) + FERR('c')],
+  ['открыл запись из найденного, поправил 10,10 на 20,10: фильтр и место те же, итог +10', FMANY, { a: 'Найдено 160 · расходы 1 626 ₽', chips: 'Расходы✕', same: true },
+    FOPEN + FPUT({ t: 'out' }) + `const sc=$('scroller');sc.scrollTop=2000;await w(200);const b=$('findList').querySelectorAll('[data-act]')[45];b.click();await w(500);const y=sc.scrollTop;$('findList').querySelector('[data-open]').click();await w(700);const f=document.querySelector('form[data-edit]');f.elements.amount.value='20,10';f.requestSubmit();await w(1200);r.same=y>1000&&Math.abs(sc.scrollTop-y)<=60;` + FSUM('a')],
+  ['«Отмена»: прежний месяц и место, при новом поиске фильтров нет', FMANY, { back: true, a: 'Ищет по всем месяцам: название, категория, комментарий, сумма.', chips: '', n: '' },
+    `setTab('history');await w(500);$('scroller').scrollTop=900;await w(200);$('findOpen').click();await w(500);` + FPUT({ t: 'in' }) + `$('findClose').click();await w(500);r.back=Math.abs($('scroller').scrollTop-900)<2&&!!$('list').querySelector('.item');$('findOpen').click();await w(400);` + FSUM('a')],
+  ['командировки выключены: «Чьи» нет', { ...FSEED, settings: { ...FSEED.settings, showTrips: false } }, { sf: false, t: true }, FOPEN + `$('fltBtn').click();await w(500);r.sf=!!$('fltForm').elements.sf;r.t=!!$('fltForm').elements.t;`]
+];
+const FINDGOT = `const n=$('fltBtn').querySelector('.flt-n');return {...(window.__r||{}),chips:$('findFlt').hidden?'':String($('findFlt').textContent).replace(/[\\u00a0\\u202f]/g,' '),n:n.hidden?'':n.textContent,win:!$('fltModal').hidden}`;
+// Архив поездок (27.12.2026): хранятся все отчёты, у поездки может быть название, среднее за день, «Все поездки» по годам.
+// AR — закончившиеся поездки, как их сохраняет приложение: [начало, конец, выдано, траты, название, есть ли отчёт]. [что проверяем, набор, что ждём, что нажать]
+const AR = (list, x = {}) => { const items = [], tripReports = []; let end = 0, tripStart = null;
+  list.forEach(([a, b, allow, outs, name, rep], k) => { const e = at(b, 20), left = allow - outs.reduce((s, o) => s + o[2], 0), nm = name ? { tripName: name } : {};
+    items.push(tp(a, 't_allow', allow, 'in'), ...outs.map(o => tp(...o)), { ...rec(b, { type: 'in', cat: 'trip_left', amount: left, acc: '', created: e, tripPrev: { tripStart, tripEnd: end, tripBegun: at(a, 8) }, ...nm }), id: 'E' + k });
+    if (rep) tripReports.push({ at: e, from: a, to: b, begun: a, allow, start: 0, over: 0, cats: outs.map(o => [o[1], o[2]]), left, ...(name ? { name } : {}) });
+    tripStart = { amount: 0, at: e, day: b }; end = e; });
+  return { items, debts: [], settings: { budget: 30000, limitSet: true, lastBackup: NOW, tripStart, tripEnd: end, tripReports, ...x } }; };
+const A25 = ['2025-03-02', '2025-03-09', 20000, [['2025-03-03', 't_flat', 9000], ['2025-03-05', 't_grocery', 3200.5]], '', true],
+  AUFA = ['2025-12-26', '2026-01-04', 28500, [['2025-12-28', 't_flat', 18000], ['2026-01-02', 't_taxi', 2400]], 'Уфа', true],
+  ASAM = ['2026-08-05', '2026-08-15', 28500, [['2026-08-06', 't_flat', 15000]], '', false],
+  AKAZ = ['2026-11-03', '2026-11-14', 28500, [['2026-11-04', 't_flat', 18000], ['2026-11-06', 't_grocery', 5200], ['2026-11-09', 't_taxi', 1300]], 'Казань', true];
+const ASTAT = `setTab('stats');state.statView='trip';render();await w(200);`, AEND = `$('tEnd').click();await w(700);$('tEnd').click();await w(700);`,
+  ANAME = (go, v) => `$('${go}').click();await w(300);r.was=$('nmInput').value;$('nmInput').value=${JSON.stringify(v)};$('nmForm').requestSubmit();await w(500);`,
+  ALIST = `$('tripAllGo').click();await w(300);r.years=[...document.querySelectorAll('#sheetBody .tripy')].map(x=>nb(x.textContent));r.list=[...document.querySelectorAll('#sheetBody .tripr')].map(x=>[...x.children].map(y=>nb(y.textContent)).join(' | '));`,
+  ACARD = `r.nav=nb($('tNavT').textContent);r.card=[...$('tripStat').querySelectorAll('.tr2')].map(x=>nb(x.textContent));`, AUNDO = `$('toast').querySelector('[data-u]').click();await w(600);`,
+  AWIN = `r.title=nb($('sheetTitle').textContent);r.sub=nb($('sheetSub').textContent);r.avg=nb([...document.querySelectorAll('#sheetBody .zrow')].find(x=>x.textContent.startsWith('В среднем'))?.textContent||'');`;
+const AGO = TS([tp('2026-11-01', 't_allow', 28500, 'in'), tp('2026-11-03', 't_flat', 13000), tp('2026-11-05', 't_grocery', 4321.5)], []);
+// первая поездка, отчёт выпал: на начало вписано 10 000, потрачено 4 000
+const ASTART = x => { const s = AR([['2026-10-05', '2026-10-09', 0, [['2026-10-06', 't_taxi', -6000]], '', false]]); s.items = [...x, { ...s.items[2], amount: x.reduce((v, i) => v + (i.type === 'in' ? i.amount : -i.amount), x.some(i => i.type === 'in') ? 0 : 10000) }]; return s; };
+const APREV = (s, amount, h) => { s.items[s.items.length - 1].tripPrev = { tripStart: { amount, at: at('2026-10-06', h), day: '2026-10-06' }, tripEnd: 0, tripBegun: at('2026-10-05', 8) }; return s; };
+const ARCHIVE = [
+  // первая 1–20 ноября, ещё 11 по одному дню — 31 день; такси 100, 200 … 1 200 без командировочных: в сумме 7 800; раньше оставались последние 10 отчётов
+  ['12 поездок подряд кнопками: отчёты у всех, видны все, отчёт первой открывается', TS([], []), { reps: 12, n: 12, first: '1–20 ноя | 100 ₽ | 5 ₽ в день', years: ['2026 · 12 поездок · 31 день 7 800 ₽'], title: 'Командировка: 1 нояб. — 20 нояб. 2026', spent: ['Потрачено', 100], back: 12 },
+    ASTAT + `const skip=()=>{const D=Date;window.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+864e5)}static now(){return D.now()+864e5}}};
+    for(let k=1;k<=12;k++){if(k>1){skip();refreshToday();$('tBegin').click();await w(60)}await store.add({type:'out',scope:'trip',cat:'t_taxi',amount:100*k,acc:'tbank',date:today(),note:'',created:Date.now()});await w(30);$('tEnd').click();await w(650);$('tEnd').click();await w(150);closeSheet();await w(300)}` +
+    ALIST + `r.reps=repList().length;r.n=r.list.length;r.first=r.list[11];document.querySelectorAll('#sheetBody .tripr')[11].click();await w(400);` + AWIN + `r.spent=repLines(repList().find(x=>x.at===state.repSheet.at))[1].slice(0,2);$('sheetBack').click();await w(300);r.back=document.querySelectorAll('#sheetBody .tripr').length;`],
+  // 2026: Уфа 20 400 (10 дней: 26 декабря — 4 января, год — по окончанию) + 15 000 (11 дней) + Казань 24 500 (12 дней) = 59 900, 33 дня; 2025: 12 200,50 за 8 дней
+  // в день, вниз до рубля: 24 500 / 12 = 2 041; 15 000 / 11 = 1 363; 20 400 / 10 = 2 040; 12 200,50 / 8 = 1 525
+  ['«Все поездки» по годам: год — по окончанию, итоги года', AR([A25, AUFA, ASAM, AKAZ]), { years: ['2026 · 3 поездки · 33 дня 59 900 ₽', '2025 · 1 поездка · 8 дней 12 200,50 ₽'],
+    list: ['Казань | 24 500 ₽ | 3–14 ноя | 2 041 ₽ в день', '5–15 авг | 15 000 ₽ | 1 363 ₽ в день', 'Уфа | 20 400 ₽ | 26 дек – 4 янв | 2 040 ₽ в день', '2–9 мар | 12 200,50 ₽ | 1 525 ₽ в день'] }, ASTAT + ALIST],
+  ['идущая поездка стоит сверху и в итог года не входит', { ...AR([AKAZ]), items: [...AR([AKAZ]).items, tp('2026-11-18', 't_taxi', 700)], settings: { ...AR([AKAZ]).settings, tripBegun: at('2026-11-17', 8), tripName: 'Самара' } },
+    { years: ['2026 · 1 поездка · 12 дней 24 500 ₽'], list: ['Самара | 700 ₽ | с 17 ноя · идёт', 'Казань | 24 500 ₽ | 3–14 ноя | 2 041 ₽ в день'] }, ASTAT + ALIST],
+  ['одна поездка: ссылки «Все поездки» нет; нажатие на поездку без отчёта открывает её карточку', AR([ASAM, AKAZ]), { nav: '5 августа — 15 августа', card: ['Выдано28 500 ₽', 'Потрачено15 000 ₽'], shut: true, one: false },
+    ASTAT + ALIST + `document.querySelectorAll('#sheetBody .tripr')[1].click();await w(700);` + ACARD + `r.shut=$('sheet').hidden;const s=state.items;state.items=s.filter(i=>i.date>'2026-09');render();r.one=!!$('tripAllGo');state.items=s;render();`],
+  // 24 500 / 12 = 2 041,666… → 2 041,67
+  ['отчёт: среднее за день до копейки, название в заголовке и в тексте «Поделиться»', AR([AKAZ]), { title: 'Казань', sub: '3 нояб. — 14 нояб. 2026', avg: 'В среднем за день12 дней2 041,67 ₽', text: ['Командировка «Казань»: 3 нояб. — 14 нояб. 2026', 'В среднем за день: 2 041,67 ₽ (12 дней)'] },
+    ASTAT + `$('tRep').click();await w(400);` + AWIN + `{const t=nb(repText(repList()[0])).split('\\n');r.text=[t[0],t.find(x=>x.startsWith('В среднем'))]}`],
+  // своя часть 7 500 за 20 дней (1–20 ноября) = 375
+  ['среднее за день — с вашей части, без доли напарника', TRIPS[2][1], { avg: 'В среднем за день20 дней375 ₽', title: 'Командировка: 1 нояб. — 20 нояб. 2026' }, ASTAT + AEND + AWIN],
+  // 10 000 − 4 000 = 6 000
+  ['без отчёта: «Выдано» — вписанный на начало остаток 10 000, а не 0', APREV(ASTART([tp('2026-10-07', 't_taxi', 4000)]), 10000, 8), { card: ['Выдано10 000 ₽', 'Потрачено4 000 ₽'], end: 6000 }, ASTAT + ACARD + `r.end=state.items.find(i=>i.cat==='trip_left').amount;`],
+  // 28 500 − 5 000, вписано 23 500, потом − 4 000: выдано 28 500 (как в отчёте), остаток 19 500
+  ['без отчёта: остаток вписан посреди поездки — «Выдано» 28 500, не дважды', APREV(ASTART([tp('2026-10-05', 't_allow', 28500, 'in'), tp('2026-10-05', 't_flat', 5000), tp('2026-10-07', 't_taxi', 4000)]), 23500, 12), { card: ['Выдано28 500 ₽', 'Потрачено9 000 ₽'], end: 19500 }, ASTAT + ACARD + `r.end=state.items.find(i=>i.cat==='trip_left').amount;`],
+  // 28 500 − 13 000 − 4 321,50 = 11 178,50, как без названия
+  ['название идущей поездки переживает «Закончилась», новая начинается без названия', AGO, { was: '', rec: ['Казань, Самара', 11178.5], rep: 'Казань, Самара', title: 'Казань, Самара', set: '', income: 11178.5, next: 'Подписать поездку' },
+    ASTAT + ANAME('tripNmGo', '  Казань,   Самара ') + AEND + AWIN + `closeSheet();await w(700);$('tBegin').click();await w(300);r.next=$('tripNmGo').textContent;`],
+  ['«Отменить» после «Закончилась» возвращает название — и то, что поправили уже в отчёте', AGO, { set: 'Самара', left: 11178.5, on: true, reps: 0, rec: null, income: 0 }, ASTAT + ANAME('tripNmGo', 'Казань') + AEND + ANAME('repName', 'Самара') + AUNDO],
+  ['итог удалён — поездка снова идёт с названием; «Отменить» возвращает и итог, и название', AGO, { mid: ['Казань', true, 0], set: '', rec: ['Казань', 11178.5], rep: 'Казань', income: 11178.5, on: false },
+    ASTAT + ANAME('tripNmGo', 'Казань') + AEND + `closeSheet();await w(400);const u=await delItem(state.items.find(i=>i.cat==='trip_left').id);await w(200);r.mid=[state.settings.tripName,!!tripOn(),repList().length];await u[0]();await w(300);`],
+  ['«Началась» и сразу «Закончилась» без трат: название снято, «Отменить» возвращает', TS([], []), { mid: null, set: 'Казань', on: true }, ASTAT + ANAME('tripNmGo', 'Казань') + AEND + `r.mid=state.settings.tripName;` + AUNDO],
+  ['копия туда и обратно: название в записи, в отчёте и у идущей', { ...AR([AUFA, AKAZ]), settings: { ...AR([AUFA, AKAZ]).settings, tripBegun: at('2026-11-17', 8), tripName: 'Самара' } }, { set: 'Самара', names: ['Уфа', 'Казань'], rnames: ['Уфа', 'Казань'] }, LOAD({}) + YES],
+  ['подписана прошлая поездка с отчётом: запись и отчёт вместе, итог тот же', AR([A25, AKAZ]), { was: 'Казань', names: ['', 'Казань и Уфа'], rnames: ['', 'Казань и Уфа'], title: 'Казань и Уфа', income: 4000 }, ASTAT + `$('tRep').click();await w(300);` + ANAME('repName', 'Казань и Уфа') + AWIN],
+  ['подписана прошлая поездка без отчёта; пустое поле снимает название', AR([ASAM, AKAZ]), { nav: 'Самара', names: ['Самара', ''], rnames: [''] }, ASTAT + ANAME('tripNmGo', '') + `$('tPrev').click();await w(200);` + ANAME('tripNmGo', 'Самара') + ACARD],
+  ['копия с мусором в названиях загружается: не текст — без названия, длинное — 40 знаков', AR([AUFA, AKAZ]), { set: '', names: ['', 'я'.repeat(40)], rnames: ['', ''], n: 9 },
+    PICK(`(()=>{const f=JSON.parse(${FILE1({})}), e=f.items.filter(i=>i.tripPrev);e[0].tripName={a:1};e[1].tripName='я'.repeat(5000);f.settings.tripName=[7];f.settings.tripReports[0].name=5;f.settings.tripReports[1].name={};return JSON.stringify(f)})()`) + YES + `r.n=state.items.length;`],
+  ['мусор в сохранённых данных: приложение открывается, названия нет', (() => { const s = AR([AUFA, AKAZ], { tripBegun: at('2026-11-17', 8), tripName: { a: 1 } }); s.items.filter(i => i.tripPrev)[0].tripName = 5; return s; })(), { set: '', names: ['', 'Казань'], go: 'Подписать поездку' }, ASTAT + `r.go=$('tripNmGo').textContent;`],
+  ['в копии 210 отчётов: остаются последние 200', AR([AKAZ]), { reps: 200, last: at('2026-11-14', 20) }, PICK(`(()=>{const f=JSON.parse(${FILE1({})}), x=f.settings.tripReports[0];f.settings.tripReports=[...Array(210)].map((_,k)=>({...x,at:x.at-(209-k)*864e5}));return JSON.stringify(f)})()`) + YES + `r.last=repList().pop().at;`]
+];
+const ARGOT = `const num=s=>+String(s).replace(/[^\\d,−-]/g,'').replace('−','-').replace(',','.'), e=tripEnds(), x=e[e.length-1], q=repList(), p=q[q.length-1];
+  return {reps:q.length,names:e.map(i=>i.tripName||''),rnames:q.map(y=>y.name||''),set:state.settings.tripName||'',rec:x?[x.tripName||'',x.amount]:null,rep:p?.name||'',left:tripBalance(),on:!!tripOn(),income:num($('incomeTotal')._full??$('incomeTotal').textContent),...(window.__r||{})}`;
+
+const BLOCKS = [
+  ['Округление в сравнении месяцев', [
+    ['440,50 ₽ округляются до 441 ₽ при любом порядке записей', { ...SEED, items: [
+      inc('2026-10-10', 'salary', 100.12, 'sber'),
+      ...[110.03, 220.01, 110.46].map(v => inc('2026-11-10', 'salary', v, 'sber'))
+    ] }, { amounts: ['441|100|+341', '441|100|+341'] }, 1]
+  ], `return window.__cmp`, () => `setTab('stats');setStatView('cmp');
+    const amounts=()=>{const row=[...document.querySelectorAll('#cmp .cmp-row.t')].find(x=>x.querySelector('.cmp-name').textContent==='Доходы');
+      return [...row.querySelectorAll('.cmp-amount,.cmp-delta')].map(e=>e.textContent).join('|')};
+    const first=amounts();state.items.reverse();renderCompare();window.__cmp={amounts:[first,amounts()]};return 1`],
+  ['Закят и долги', ZAKAT, ZGOT, name => `state.tab='debts';state.editing='de-d1';render();const f=document.querySelector('form[data-deform]');f.elements.who.value=${JSON.stringify(name)};f.requestSubmit();return 1`],
+  ['Кривой файл и копейки при сверке', CROOKED, CRGOT, LIMACT],
+  ['Счета и переводы', ACCOUNTS, AGOT, () => `state.recon={id:'sber',from:walletValue('sber'),to:48765.43};render();document.getElementById('rcAdd').click();return 1`],
+  ['Отчёт командировки', TRIPS.map(c => [...c, 'end']), TGOT, () => END],
+  ['Оплата и «Пересчитать» закята', ZPAY, ZPGOT, ZPACT],
+  ['Командировочные «+ Получено»', GETS, GGOT, GACT],
+  ['Чей остаток командировки', LEFTS, LEFTGOT, LEFTACT],
+  ['Настройки счетов', SETS, SETGOT, SETACT],
+  ['Разделы и сумма командировочных', SECTS, SECTGOT, SECTACT],
+  ['Первый запуск', FIRST, FIRSTGOT, SECTACT],
+  ['Лимит по месяцам', LIMITS, LIMGOT, LIMACT],
+  ['Копия перед обновлением', UPDS, UPDGOT, LIMACT],
+  ['Файл со старого адреса', MOVES, UPDGOT, LIMACT],
+  ['Срок возврата долга', DUES, DUEGOT, LIMACT],
+  ['Повторяющиеся платежи', EVERY, EVGOT, LIMACT],
+  ['Окно повторяющихся платежей', EVWIN, EVGOT, LIMACT],
+  ['Итоги за год и таблицы', YEARS, YEARGOT, YEARACT],
+  ['Закят: строка заранее и «Не знаю дату»', ZSOONS, ZSOONGOT, LIMACT],
+  ['Скрытая сумма и что входит в лимит', VEILS, VEILGOT, VEILACT],
+  ['Свой лимит у категории', CATMAX, CMGOT, LIMACT],
+  ['С каких доходов откладывать', FROMS, FROMGOT, LIMACT],
+  ['Код на вход и пароль на копию', GUARD, UPDGOT, LIMACT],
+  ['Один счёт и своя плитка', QUICK, QGOT, LIMACT],
+  ['Окно цифр', FIG, UPDGOT, LIMACT],
+  ['Поиск и фильтры', FIND, FINDGOT, LIMACT],
+  ['Архив поездок', ARCHIVE, ARGOT, LIMACT]
+];
+// проверки целостности данных (отдельные файлы рядом): каждая сама готовит записи и отвечает true
+const CHECKS = Object.entries({ ...require('./regression-stage4.js'), ...require('./integrity.js'), ...require('./repeat.js'), ...require('./debt-dates.js'), ...require('./cents.js'), ...require('./rounding.js'), ...require('./regression-stage3.js') });
+const BASE = 'Суммы', WHOLE = 'Целостность', KEYB = 'Клавиатуры', TWICE = 'Двойное нажатие на шагах новой записи';
+const want = g => !ONLY || g.toLowerCase().includes(ONLY);
+// every check there is, by group: what the run must bring back
+const PLAN = [[BASE, Object.keys(EXPECT).length], [WHOLE, CHECKS.length], ...BLOCKS.map(b => [b[0], b[1].length]), [KEYB, KEYS.length + 2], [TWICE, 6]].filter(([g]) => want(g));
+const SHARD = process.env.MT_SHARD ? process.env.MT_SHARD.split('/').map(Number) : null;
+if (!SHARD) {
+  const N = Math.max(2, +process.env.JOBS || 6), total = PLAN.reduce((s, p) => s + p[1], 0);
+  if (!total) { console.error('Нет такой группы. Есть: ' + [BASE, WHOLE, ...BLOCKS.map(b => b[0]), KEYB, TWICE].join('; ')); process.exit(1); }
+  Promise.all([...Array(N).keys()].map(i => new Promise(ok => {
+    const c = spawn(process.execPath, [__filename, ...ARGS], { env: { ...process.env, MT_SHARD: `${i}/${N}` }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let o = '', e = ''; c.stdout.on('data', d => o += d); c.stderr.on('data', d => e += d);
+    c.on('close', () => { try { ok(JSON.parse(o.slice(o.lastIndexOf('@@') + 2))); } catch { ok({ rows: [], errs: [], fail: `часть ${i + 1} не ответила: ${(e || o).slice(-400)}` }); } });
+  }))).then(parts => {
+    const rows = parts.flatMap(p => p.rows), errs = parts.flatMap(p => p.errs), fails = parts.map(p => p.fail).filter(Boolean);
+    for (const [g, c] of PLAN) { const r = rows.filter(x => x.g === g).sort((a, b) => a.n - b.n); console.log(`\n${g}:`); r.forEach(x => console.log(x.line)); if (r.length !== c) fails.push(`«${g}»: выполнено ${r.length} из ${c}`); }
+    const bad = rows.filter(x => !x.ok).length;
+    if (errs.length) console.log('Ошибки на странице:\n' + errs.join('\n'));
+    if (fails.length) console.error('ОШИБКА: ' + fails.join('\n'));
+    console.log(bad ? `\nНе сошлось: ${bad} из ${total}` : fails.length ? '\nВыполнены не все проверки' : errs.length ? '\nСуммы сошлись, но на странице ошибки' : `\nВсё сошлось: ${total} проверок (${PLAN.map(([g, c]) => `${g}: ${c}`).join(', ')})`);
+    if (bad || errs.length || fails.length) process.exitCode = 1;
+  });
+  return;
+}
+const mine = k => k % SHARD[1] === SHARD[0], OUT = [];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-// MONEY_SHARD=1/4 … 4/4 distributes independent scenarios. The shared seed
-// assertions run in every profile, touch tests only in the first one.
-const [part,parts]=(process.env.MONEY_SHARD||'1/1').split('/').map(Number);
-if(!Number.isInteger(parts)||!Number.isInteger(part)||part<1||part>parts)throw Error('MONEY_SHARD: 1/4 … 4/4');
-let scenario=0;
-const selected=()=>scenario++%parts===part-1;
 const PROFILE = fs.mkdtempSync(path.join(os.tmpdir(), 'moi-rashody-money-test-'));
 const srv = http.createServer((q, s) => { if (q.url === '/') { s.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); s.end(PAGE); } else { s.writeHead(404); s.end(); } }).listen(0, '127.0.0.1');
 const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${PROFILE}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', 'about:blank'], { stdio: 'ignore' });
@@ -757,13 +1044,15 @@ const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--
   // the page is open on its records and has saved what it saves on start (the zakat year rolled over)
   const open = async () => { await send('Page.navigate', { url }); for (let i = 0; i < 50 && !(await ev('return typeof state==="object"&&state.ready').catch(() => false)); i++) await sleep(200); await sleep(700); };
   await open();
-  const got = await ev(GOT);
-  const bad = Object.keys(EXPECT).filter(k => got[k] !== EXPECT[k]);
-  for (const k of Object.keys(EXPECT)) console.log(`${bad.includes(k) ? 'НЕ ТАК' : 'верно '}  ${k}: ${got[k]}${bad.includes(k) ? `, ждали ${EXPECT[k]}` : ''}`);
+  let group = BASE, num = 0;
+  const put = (ok, line) => OUT.push({ g: group, n: num++, ok, line });
+  if (want(BASE) && mine(0)) { const got = await ev(GOT);
+    for (const k of Object.keys(EXPECT)) { const ok = got[k] === EXPECT[k]; put(ok, `${ok ? 'верно ' : 'НЕ ТАК'}  ${k}: ${got[k]}${ok ? '' : `, ждали ${EXPECT[k]}`}`); } }
   // each case: its own records, the page opened on them, an action through the real screen if it has one, then the figures
-  const block = async (title, cases, got, act) => { console.log(`\n${title}:`);
+  let seq = 0;
+  const block = async (title, cases, got, act) => { group = title; num = 0;
     for (const [what, seed, exp, a] of cases) {
-      if(!selected())continue;
+      if (!mine(seq++)) { num++; continue; }
       await ev(`localStorage.clear();localStorage.setItem('expenses-v1',${JSON.stringify(JSON.stringify(seed))});return 1`);
       await open();
       if (a) { await ev(act(a)); await sleep(800); }
@@ -771,52 +1060,18 @@ const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--
       const miss = Object.keys(exp).filter(k => JSON.stringify(g[k]) !== JSON.stringify(exp[k]));
       say(!miss.length, what, Object.fromEntries(miss.map(k => [k, g[k]])), Object.fromEntries(miss.map(k => [k, exp[k]])));
     } };
-  const say = (ok, what, got, want) => { if (!ok) bad.push(what); console.log(`${ok ? 'верно ' : 'НЕ ТАК'}  ${what}${ok ? '' : `\n         получили ${JSON.stringify(got)}, ждали ${JSON.stringify(want)}`}`); };
-  const checks=Object.entries({...require('./regression-stage4.js'),...require('./integrity.js'),...require('./repeat.js'),...require('./debt-dates.js'),...require('./cents.js'),...require('./rounding.js'),...require('./regression-stage3.js')});
-  for(const [name,check] of checks){
-    if(!selected())continue;
-    await ev(`localStorage.clear();return 1`);await open();
-    const pass=await ev(`return await Object.values({${check}})[0]()`);
-    say(pass,name,pass,true);
-  }
-  if(process.env.INTEGRITY_ONLY){if(errs.length)console.error(errs.join('\n'));ws.close();if(bad.length||errs.length)process.exitCode=1;return}
-  await block('Округление в сравнении месяцев', [
-    ['440,50 ₽ округляются до 441 ₽ при любом порядке записей', { ...SEED, items: [
-      inc('2026-10-10', 'salary', 100.12, 'sber'),
-      ...[110.03,220.01,110.46].map(v=>inc('2026-11-10', 'salary', v, 'sber'))
-    ] }, { amounts: ['441|100|+341','441|100|+341'] }]
-  ], `setTab('stats');setStatView('cmp');
-    const amounts=()=>{const row=[...document.querySelectorAll('#cmp .cmp-row.t')].find(x=>x.querySelector('.cmp-name').textContent==='Доходы');
-      return [...row.querySelectorAll('.cmp-amount,.cmp-delta')].map(e=>e.textContent).join('|')};
-    const first=amounts();state.items.reverse();renderCompare();return {amounts:[first,amounts()]}`);
-  await block('Закят и долги', ZAKAT, ZGOT, name => `state.tab='debts';state.editing='de-d1';render();const f=document.querySelector('form[data-deform]');f.elements.who.value=${JSON.stringify(name)};f.requestSubmit();return 1`);
-  await block('Счета и переводы', ACCOUNTS, AGOT, () => `state.recon={id:'sber',from:walletValue('sber'),to:48765.43};render();document.getElementById('rcAdd').click();return 1`);
-  await block('Отчёт командировки', TRIPS.map(c => [...c, 'end']), TGOT, () => END);
-  await block('Оплата и «Пересчитать» закята', ZPAY, ZPGOT, ZPACT);
-  await block('Командировочные «+ Получено»', GETS, GGOT, GACT);
-  await block('Чей остаток командировки', LEFTS, LEFTGOT, LEFTACT);
-  await block('Настройки счетов', SETS, SETGOT, SETACT);
-  await block('Разделы и сумма командировочных', SECTS, SECTGOT, SECTACT);
-  await block('Первый запуск', FIRST, FIRSTGOT, SECTACT);
-  await block('Лимит по месяцам', LIMITS, LIMGOT, LIMACT);
-  await block('Копия перед обновлением', UPDS, UPDGOT, LIMACT);
-  await block('Файл со старого адреса', MOVES, UPDGOT, LIMACT);
-  await block('Срок возврата долга', DUES, DUEGOT, LIMACT);
-  await block('Повторяющиеся платежи', EVERY, EVGOT, LIMACT);
-  await block('Итоги за год и таблицы', YEARS, YEARGOT, YEARACT);
-  await block('Закят: строка заранее и «Не знаю дату»', ZSOONS, ZSOONGOT, LIMACT);
-  await block('Скрытая сумма и что входит в лимит', VEILS, VEILGOT, VEILACT);
-  await block('Свой лимит у категории', CATMAX, CMGOT, LIMACT);
-  await block('С каких доходов откладывать', FROMS, FROMGOT, LIMACT);
-  await block('Код на вход и пароль на копию', GUARD, UPDGOT, LIMACT);
-  await block('Один счёт и своя плитка', QUICK, QGOT, LIMACT);
-  if(part>1){
-    if(errs.length)console.error(errs.join('\n'));
-    if(bad.length||errs.length)process.exitCode=1;
-    ws.close();return;
-  }
+  const say = (ok, what, got, want) => { put(ok, `${ok ? 'верно ' : 'НЕ ТАК'}  ${what}${ok ? '' : `\n         получили ${JSON.stringify(got)}, ждали ${JSON.stringify(want)}`}`); };
+  // каждая проверка целостности — на заново открытой странице с начальным набором
+  if (want(WHOLE)) { group = WHOLE; num = 0;
+    for (const [name, check] of CHECKS) {
+      if (!mine(seq++)) { num++; continue; }
+      await ev(`localStorage.clear();return 1`); await open();
+      const pass = await ev(`return await Object.values({${check}})[0]()`);
+      say(pass, name, pass, true);
+    } }
+  for (const b of BLOCKS) if (want(b[0])) await block(...b);
   // the keyboards come only under a finger: the page opens again as on a phone
-  console.log('\nКлавиатуры:');
+  if (want(KEYB) && mine(SHARD[1] - 1)) { group = KEYB; num = 0;
   await send('Emulation.setDeviceMetricsOverride', { width: 440, height: 956, deviceScaleFactor: 3, mobile: true });
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await ev(`localStorage.setItem('expenses-v1',${JSON.stringify(JSON.stringify(TS([], [])))});return 1`); await open();
@@ -832,9 +1087,11 @@ const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--
   }
   const done = await ev(`const p=$('numpad'), b=p.querySelector('[data-k="go"]');b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerType:'touch'}));
     window.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerType:'touch'}));await new Promise(f=>setTimeout(f,300));return !p.classList.contains('on')`);
-  say(done, '«Готово» убирает клавиатуру', done, true);
+  say(done, '«Готово» убирает клавиатуру', done, true); }
   // двойное нажатие настоящими касаниями в одно место: второе не записывает и не подтверждает; и название плитки набирается своей клавиатурой
-  console.log('\nДвойное нажатие на шагах новой записи:');
+  if (want(TWICE) && mine(SHARD[1] - 2)) { group = TWICE; num = 0;
+  await send('Emulation.setDeviceMetricsOverride', { width: 440, height: 956, deviceScaleFactor: 3, mobile: true });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await ev(`localStorage.clear();localStorage.setItem('expenses-v1',${JSON.stringify(JSON.stringify(Q1()))});return 1`); await open();
   const touch = async (x, y) => { await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(30); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
   const twice = async sel => { const [x, y] = await ev(`const e=document.querySelector(${JSON.stringify(sel)});e.scrollIntoView({block:'nearest'});await new Promise(f=>setTimeout(f,500));const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]`); await touch(x, y); await sleep(120); await touch(x, y); await sleep(900); };
@@ -854,14 +1111,10 @@ const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--
     ${PRESS(['к', 'о', 'т'])};const v=x.value, on=p.classList.contains('on');x.blur();await new Promise(f=>setTimeout(f,600));return {value:v,open:on}`);
   say(typed.value === 'Кот' && typed.open, 'название плитки набирается своей клавиатурой', typed, { value: 'Кот', open: true });
   await tap('«Добавить» дважды: плитка одна', '#tileForm .submit', ['', 3, 1]);
-  const cases = ZAKAT.length + ACCOUNTS.length + TRIPS.length + ZPAY.length + GETS.length + LEFTS.length + SETS.length + SECTS.length + FIRST.length + LIMITS.length + UPDS.length + MOVES.length + DUES.length + EVERY.length + YEARS.length + ZSOONS.length + VEILS.length + CATMAX.length + FROMS.length + GUARD.length + QUICK.length, total = Object.keys(EXPECT).length + checks.length + cases + KEYS.length + 2 + 7;
-  if (errs.length) console.log('Ошибки на странице:\n' + errs.join('\n'));
-  if(parts>1)console.log('Часть '+part+'/'+parts+', ошибок: '+(bad.length+errs.length));
-  else console.log(bad.length ? `\nНе сошлось: ${bad.length} из ${total}` : errs.length ? '\nСуммы сошлись, но на странице ошибки'
-    : `\nВсё сошлось (целостность: ${checks.length}, сумм: ${Object.keys(EXPECT).length}, случаев закята и долгов: ${ZAKAT.length}, счетов и переводов: ${ACCOUNTS.length}, отчётов командировки: ${TRIPS.length}, оплаты и пересчёта закята: ${ZPAY.length}, «+ Получено»: ${GETS.length}, остатка командировки: ${LEFTS.length}, настроек счетов: ${SETS.length}, разделов: ${SECTS.length}, первого запуска: ${FIRST.length}, лимита по месяцам: ${LIMITS.length}, копии перед обновлением: ${UPDS.length}, файла со старого адреса: ${MOVES.length}, срока возврата долга: ${DUES.length}, повторяющихся платежей: ${EVERY.length}, года и таблиц: ${YEARS.length}, срока закята заранее и «Не знаю дату»: ${ZSOONS.length}, скрытых сумм и выбора лимита: ${VEILS.length}, кода и пароля: ${GUARD.length}, своего лимита у категории: ${CATMAX.length}, с каких доходов откладывать: ${FROMS.length}, проверок клавиатур: ${KEYS.length + 2}, одного счёта и своей плитки: ${QUICK.length}, двойных нажатий на новой записи: 6)`);
-  if (bad.length || errs.length) process.exitCode = 1;
+  }
+  console.log('@@' + JSON.stringify({ rows: OUT, errs }));
   ws.close();
-})().catch(e => { console.error('ОШИБКА: ' + e.message); process.exitCode = 1; }).finally(async () => {
+})().catch(e => { console.log('@@' + JSON.stringify({ rows: OUT, errs: [], fail: e.message })); process.exitCode = 1; }).finally(async () => {
   try { chrome.kill(); } catch { }
   srv.close(); await sleep(500); try { fs.rmSync(PROFILE, { recursive: true, force: true }); } catch { }
 });

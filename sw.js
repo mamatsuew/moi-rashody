@@ -1,12 +1,12 @@
 // JavaScript and CSS live inside this page. A new release takes over only after its complete shell is ready.
-const CACHE = 'moi-rashody-v640';
-const HTML_SHA256 = '3e615fe988c2b7a12b67d22c10c032cdf701b0630c3b37d93863a2e3cd2f8b14';
+const CACHE = 'moi-rashody-v641';
+const HTML_SHA256 = 'e680318c44f3b46bb4cf694fe27542e4426fb6949b3b23ad9ac1fb9064841f0a';
 // the fonts are the app's own files: saved with the page at install, so offline every one of them is at hand
 const FONTS = ['GolosText-cyrillic-q5uCsoe9Lv', 'GolosText-latin-q5uCsoe9Lv', 'Unbounded-cyrillic-Yq6W-LOTXC', 'Unbounded-latin-Yq6W-LOTXC',
   // ₽ for each face (it is in neither the Latin nor the Cyrillic file)
   'GolosText-rub400-2626f3c1', 'GolosText-rub500-1ffbb4e5', 'GolosText-rub600-48126017', 'Unbounded-rub500-fd96e1a7', 'Unbounded-rub700-56dd8e8b'].map(f => `./fonts/${f}.woff2`);
 // the launch screens of the home-screen app (a 440×956 pt screen: black for the phone's dark appearance, night-blue for the light one) are kept with it too
-const FILES = ['./manifest.webmanifest', './icon-tree-192.png', './icon-tree-512.png', './icon-tree-maskable-512.png', './apple-touch-icon-tree.png', './splash-1320x2868-black.png', './splash-1320x2868-dark.png', ...FONTS].map(file => new URL(file, location).href);
+const FILES = ['./manifest.webmanifest', './icon-tree-192.png', './icon-tree-512.png', './icon-tree-maskable-512.png', './apple-touch-icon-tree.png', './splash-1320x2868-black.png', './splash-1320x2868-day.png', ...FONTS].map(file => new URL(file, location).href);
 // Both navigation URLs share one copy, including when opened with a query string.
 const ROOT = new URL('./', location).href;
 const PAGE = new URL('./index.html', location).href;
