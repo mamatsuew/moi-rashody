@@ -2093,6 +2093,14 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0}
 #fr .fr-hero img{width:92px;height:92px;border-radius:22px;box-shadow:0 10px 30px rgb(0 0 0 / .5)}
 #fr .fr-hero .fr-sub{margin:0}
 #fr .fr-hero.mid{margin:auto 0}
+#fr .fr-hero.small{gap:8px;padding:0}
+#fr .fr-hero.small img{width:60px;height:60px;border-radius:14px;box-shadow:0 3px 8px rgb(0 0 0 / .25)}
+/* a low screen (Safari with its bars): the icon beside the name — the warning and the steps are seen without scrolling */
+@media(max-height:700px){#fr .fr-hero.small{display:grid;grid-template-columns:52px minmax(0,1fr);gap:2px 12px;text-align:left}#fr .fr-hero.small img{grid-row:1/3;width:52px;height:52px;border-radius:12px}#fr .fr-hero.small h1{font-size:22px}#fr .fr-hero.small .fr-sub{font-size:14px;line-height:1.35;text-wrap:wrap}}
+#fr .fr-warn{margin:0;padding:0 0 12px;font-size:14px;line-height:1.4}
+#fr .fr-prev .fr-note{padding:0 0 10px;border:0;font-size:14px}
+#fr .panel>.fr-add{padding-bottom:12px}
+#fr .fr-add .ask{color:var(--bad);border-color:var(--bad)}
 #fr .fr-step small{display:block;font-size:13px;color:var(--muted)}
 #fr .panel{gap:0;padding:4px 16px}
 #fr .fr-cap{padding:12px 0 8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
@@ -3126,6 +3134,8 @@ function localStore(){
   /* another copy wrote over a write of this one: it goes back on top at once, drawn as another copy's save. The write stays synchronous
      (no Web Locks): a save waiting for its turn would let the page move the focus off a button it disabled meanwhile */
   const heal=()=>{if(!mine.length||own()||status)return false;try{mut(()=>{},{outer:true})}catch(e){if(e?.code!=='quota_exceeded'){console.error(e);tell(true)}}return true};
+  /* is there anything of the person's own to bring back: records, debts, sums — not only the settings a fresh start leaves */
+  const has=d=>{const s=d.settings||{};return !!(d.items.length||d.debts.length||Object.keys(s.wallets||{}).length||s.every?.length||s.zakat||s.tripStart||s.tripBegun||s.brokerOwed)};
   /* the data being replaced stays one step back under its own key; no room for it — an older step-back copy goes, it would pass for this one */
   const prev=f=>{
     // Keep the original pair even if the temporary copy overwrites it without evicting anything.
@@ -3176,6 +3186,7 @@ function localStore(){
     get status(){return status},
     /* the length of the saved text (how full the browser's memory is, memPct) */
     get size(){return last?last.length:0},
+    get filled(){return status!=='broken'&&has(data)},
     get healed(){return healed},
     get healedSum(){return healedSum},
     get healedZakat(){return healedZ},
@@ -3196,12 +3207,34 @@ function localStore(){
     onGen(g,f,n){want=g;wantE=n??null;try{return f()}finally{want=null;wantE=null}},
     get outer(){return ext},
     /* a copy too big for this browser: what is stored stays and still takes new records — no «память заполнена» banner; big: applyRestore says why */
-    async replaceAll(n){const was=status;try{prev(()=>mut(d=>{d.items=n.items||[];d.debts=n.debts||[];d.settings=n.settings||{};d.gen=nid()}))}
+    async replaceAll(n){const was=status, put=()=>mut(d=>{d.items=n.items||[];d.debts=n.debts||[];d.settings=n.settings||{};d.gen=nid()});fresh();
+      /* a copy loaded right after «Очистить всё»: nothing is replaced — what was cleared stays one step back, an empty set doesn't take its place */
+      try{!has(data)&&this.prevInfo()?put():prev(put)}
       catch(e){if(status==='full'&&was!=='full'){status=was;tell();e.big=true}throw e}},
-    /* a fresh start: the step-back copy, the copies before updates, the damaged text and its «Скрыть» go too — nothing of the old data stays in this browser */
-    async clearAll(settings){mut(d=>{d.items=[];d.debts=[];d.settings=settings;d.gen=nid()},{all:true});kept=true;
-      try{[PV,PA,KEY+'-hide-broken',KEY+'-lock',KEY+'-pass',...upds(),...broken()].forEach(k=>localStorage.removeItem(k))}catch(e){}tell()},
-    /* the data «Загрузить копию» replaced stay one step back — and can come back («Вернуть прежние данные», owner's choice 11.11.2026).
+    /* a fresh start. The cleared data stay one step back («Вернуть прежние данные»); nothing to keep, or hard — nothing of them stays in this
+       browser. The copies before updates, the damaged text with its «Скрыть», the code and the password go either way.
+       No room for both sets: the old text gives up its place first. Still no room — nothing is cleared (code 'no_room'), the screen asks again */
+    async clearAll(settings,hard){
+      fresh();
+      const r=!hard&&status!=='broken'&&has(data)?last:null, all=()=>[KEY,PV,PA,...upds(),...broken()];
+      let was=[];
+      const undo=()=>{try{all().forEach(k=>localStorage.removeItem(k))}catch(e){}putBack(was)};
+      if(r) try{
+        was=all().map(k=>[k,localStorage.getItem(k)]).filter(x=>x[1]!==null);
+        all().slice(1).forEach(k=>localStorage.removeItem(k));
+        const at=String(Date.now()), aside=()=>{localStorage.setItem(PV,r);localStorage.setItem(PA,at)};
+        try{aside()}catch(e){
+          localStorage.removeItem(KEY);aside();
+          /* the new data must fit beside it: writing them would push the step-back copy out (save) */
+          localStorage.setItem(KEY+'-probe','0'.repeat(JSON.stringify(settings).length+1000));localStorage.removeItem(KEY+'-probe');
+        }
+      }catch(e){undo();throw Object.assign(new Error('no_room'),{code:'no_room'})}
+      try{mut(d=>{d.items=[];d.debts=[];d.settings=settings;d.gen=nid()},{all:true})}catch(e){if(r)undo();throw e}
+      kept=true;
+      try{[...(r?[]:[PV,PA]),KEY+'-hide-broken',KEY+'-lock',KEY+'-pass',...upds(),...broken()].forEach(k=>localStorage.removeItem(k))}catch(e){}tell()},
+    /* «Удалить насовсем»: the step-back copy goes */
+    async prevDrop(){dropPrev();tell()},
+    /* the data «Загрузить копию» replaced or «Очистить всё» cleared stay one step back — and can come back («Вернуть прежние данные», owner's choice 11.11.2026).
        prevInfo: what is there — records, debts, when it was put aside (0: put aside before that moment was kept); null — nothing, or it doesn't read */
     prevInfo(){try{
       const r=localStorage.getItem(PV);
@@ -3218,11 +3251,11 @@ function localStore(){
     updData(k){let r=null;try{r=localStorage.getItem(k)}catch(e){}const n=readKept(r), st={...n.settings};Object.assign(st,brokerOne(st)||{});Object.assign(st,dayPut(st)||{});
       return {items:n.items,debts:n.debts,settings:st}},
     /* they come back as a whole new set of data (gen), read as on start (readKept);
-       what was on screen goes one step back in their place, so the same button undoes it. No room to write them: nothing changes and
+       what was on screen goes one step back in their place, so the same button undoes it (nothing on it — nothing goes). No room to write them: nothing changes and
        the step-back copy stays (mut may have dropped it to make room — it is put back) */
     async prevBack(){
       let r=null, cur=null, at=null;try{r=localStorage.getItem(PV);cur=localStorage.getItem(KEY);at=localStorage.getItem(PA)}catch(e){}
-      const n=readKept(r);
+      const n=readKept(r);fresh();if(!has(data))cur=null;
       try{mut(d=>{d.items=n.items;d.debts=n.debts;d.settings=n.settings;d.gen=nid()})}
       catch(e){try{if(localStorage.getItem(PV)===null){localStorage.setItem(PV,r);if(at)localStorage.setItem(PA,at)}}catch(x){}throw e}
       try{if(cur){localStorage.setItem(PV,cur);localStorage.setItem(PA,String(Date.now()))}else dropPrev()}catch(e){try{dropPrev()}catch(x){}}
@@ -3960,12 +3993,15 @@ const repText=r=>[repTitle(r).replace(/ /g,' '),'',...repLines(r).map(([n,v,s,k
 async function repShare(r){
   const t=repText(r);
   if(navigator.share) try{await navigator.share({text:t});return}catch(e){if(e?.name==='AbortError')return}
+  toast(await copyText(t)?'Отчёт скопирован':'Не получилось поделиться отчётом. Попробуйте ещё раз.');
+}
+async function copyText(t){
   const fo=document.activeElement, x=Object.assign(document.createElement('textarea'),{value:t,readOnly:true});let ok=false;
   x.style.cssText='position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px';x.setAttribute('aria-hidden','true');
   ($('sheet').hidden?document.body:$('sheet')).append(x);x.select();x.setSelectionRange(0,t.length);
   try{ok=document.execCommand('copy')}catch(y){}x.remove();fo?.focus?.({preventScroll:true});
   if(!ok&&navigator.clipboard?.writeText) ok=await Promise.race([navigator.clipboard.writeText(t).then(()=>true,()=>false),new Promise(f=>setTimeout(()=>f(false),1500))]);
-  toast(ok?'Отчёт скопирован':'Не получилось поделиться отчётом. Попробуйте ещё раз.');
+  return ok;
 }
 /* the report window over the page: the same as the limit window — ✕, the backdrop and Esc close it, the focus goes back */
 function repSheet(r){
@@ -7856,12 +7892,12 @@ function renderDataBox(){
   if(!state.ready||!store) return '';
   const lb=+state.settings.lastBackup||0, due=!lb||Date.now()-lb>=7*864e5;
   $('brokenDlBtn').hidden=!store.broken().length&&store.status!=='broken';prevLabel();updLabel();guardDraw();
-  /* three lines: where the records are, what to do once a week, when the last copy was */
+  /* where the records are, what makes them go, when the last copy was, how full the memory is */
   const backupDay=lb?iso(new Date(lb)):'';
   $('bkLast').innerHTML=backupDay?`<span>Копия</span><time datetime="${backupDay}">${esc(backupDate.format(isoToDate(backupDay)))}</time>`:'копии нет';
   $('bkLast').className=due?'old':'';
   const mp=memPct();
-  $('storeNote').innerHTML=`<span>${storageScope()}</span><span>${lb?'Последняя выгрузка копии: '+esc(dayText(iso(new Date(lb)))):'Дата копии не указана'}</span><span>Память для записей занята ${mp<1?'меньше чем на 1':'на '+mp} %</span>`;
+  $('storeNote').innerHTML=`<span>${storageScope()}</span><span>Удалите приложение или очистите браузер — записи пропадут. Храните копию в облаке или на компьютере.</span><span>${lb?'Последняя выгрузка копии: '+esc(dayText(iso(new Date(lb)))):'Дата копии не указана'}</span><span>Память для записей занята ${mp<1?'меньше чем на 1':'на '+mp} %</span>`;
   return (mp>=60?`<div class="alert"><span>Память для записей занята на ${mp} % — когда она кончится, новые записи не сохранятся</span><button class="primary" id="memGo">Скачать копию</button></div>`:'')
     +(state.items.length>=10&&due?`<div class="alert"><span>${lb?'Обновите резервную копию':'Создайте резервную копию'}</span><button class="primary" id="bkGo">Скачать</button></div>`:'');
 }
@@ -7869,7 +7905,7 @@ $('backupBtn').onclick=async()=>{
   /* the saved data didn't read (or its text waits aside) and nothing else is here: an empty file would pass for a real copy (and count as one) — the damaged text is offered instead */
   const s=state.settings;if((store?.status==='broken'||store?.broken?.().length)&&!(state.items.length||state.debts.length||Object.keys(s.wallets||{}).length||s.zakat||s.tripStart||s.brokerOwed)){toast('Сохранённые записи повреждены — копия была бы пустой. Скачайте их текст, чтобы ничего не потерять.',null,8000,['Скачать текст',brokenDl]);return}
   /* records keep their ids: the «закят с долга» a return brought stays linked to it after a restore (normBackup gives new ones) */
-  const at=Date.now(), gen=state.gen;
+  const at=Date.now(), gen=state.gen;let was, put=0;
   let data=JSON.stringify({app:'moi-rashody',version:1,exported:new Date(at).toISOString(),items:state.items,debts:state.debts,settings:state.settings},null,1);
   /* under the password it is never saved open: not encrypted — not saved */
   const pw=Guard.pass;try{data=await Guard.seal(data)}catch(e){toast('Копию не получилось закрыть паролем — она не сохранена. Попробуйте ещё раз.');return}
@@ -7879,12 +7915,20 @@ $('backupBtn').onclick=async()=>{
   // The reminder tracks handoff to the browser or share sheet. A cancelled
   // share never reaches here. Keep the export time tied to the original data.
   try{
-    await store.onGen(gen,()=>store.batch(o=>o.patchSettings({lastBackup:Math.max(at,+o.settings().lastBackup||0)})));
-  }catch(e){toast(e?.code==='gen'?REGEN:'Не удалось запомнить дату копии. Проверьте файл и свободное место на устройстве.')}
+    await store.onGen(gen,()=>store.batch(o=>{was=o.settings().lastBackup;o.patchSettings({lastBackup:put=Math.max(at,+was||0)})}));
+  }catch(e){toast(e?.code==='gen'?REGEN:'Не удалось запомнить дату копии. Проверьте файл и свободное место на устройстве.');return}
+  /* the browser says only that the download began — blocked or cancelled, it looks the same. «Файла нет» puts the former date back,
+     and the reminder with it; a newer copy's date (made meanwhile, here or in another open copy) stays */
+  toast('Проверьте, что файл копии сохранён',null,10000,['Файла нет',async()=>{
+    try{await store.onGen(gen,()=>store.batch(o=>{if(o.settings().lastBackup===put)o.patchSettings({lastBackup:was})}));
+      toast('Эта копия не засчитана. Скачайте её ещё раз',null,8000,['Скачать',()=>$('backupBtn').onclick()])}
+    catch(e){toast(e?.code==='gen'?REGEN:saveErr(e))}}]);
 };
-/* start over as on a fresh install: records, debts, account balances, trip and broker sums, zakat — all go; the limit and broker % stay */
-let wipeT;
-const wipeReset=()=>{const b=$('wipeBtn');clearTimeout(wipeT);delete b.dataset.armed;b.textContent='Очистить всё';$('wipeBk').hidden=true};
+/* start over as on a fresh install: records, debts, account balances, trip and broker sums, zakat — all go; the limit and broker % stay.
+   What went can come back («Вернуть прежние данные») until it is cleared or replaced once more. wipeHard: there was no room to keep it — asked again, then it goes for good */
+let wipeT, wipeHard=false;
+const wipeAsk=t=>{const b=$('wipeBtn');fresh();b.dataset.armed=Date.now();b.textContent=t;say(t);$('wipeBk').hidden=false;$('wipeBk').scrollIntoView?.({block:'nearest'});clearTimeout(wipeT);wipeT=setTimeout(wipeReset,15000)};
+const wipeReset=()=>{const b=$('wipeBtn');clearTimeout(wipeT);wipeHard=false;delete b.dataset.armed;b.textContent='Очистить всё';$('wipeBk').hidden=true};
 /* it comes up under the finger with the first tap: for 600 ms a tap on it is the second tap of the same double tap — no download */
 $('wipeBk').onclick=()=>{if(Date.now()-$('wipeBtn').dataset.armed<600)return;wipeReset();$('backupBtn').onclick()};
 $('brokenDlBtn').onclick=brokenDl;
@@ -7989,20 +8033,30 @@ $('bkModal').querySelectorAll('[data-bkclose]').forEach(b=>b.onclick=closeBk);
 $('wipeBtn').onclick=async()=>{
   const b=$('wipeBtn'), zw=zakOn()||!!state.settings.zakat;
   /* the button grows and «Сначала скачать копию» comes up under the finger: the second tap of a double tap is let go of (fresh) */
-  if(!b.dataset.armed){fresh();b.dataset.armed=Date.now();b.textContent=`Точно? Удалятся все записи, долги, остатки счетов${zw?', настройки и история закята':' и настройки'}${(x=>x.length?', а также '+[x.slice(0,-1).join(', '),x[x.length-1]].filter(Boolean).join(' и '):'')([Guard.on?'код на вход':'',Guard.pass?'пароль на копию':'',store?.updInfo?.().length?'копии перед обновлениями':'',store?.broken?.().length||store?.status==='broken'?'сохранённый текст повреждённых данных':''].filter(Boolean))}. Нажмите ещё раз`;say(b.textContent);$('wipeBk').hidden=false;$('wipeBk').scrollIntoView?.({block:'nearest'});wipeT=setTimeout(wipeReset,8000);return}
+  if(!b.dataset.armed){
+    const keep=store.filled, p=!keep&&store.prevInfo(), what=`Удалятся все записи, долги, остатки счетов${zw?', настройки и история закята':' и настройки'}`,
+      x=[Guard.on?'код на вход':'',Guard.pass?'пароль на копию':'',store.updInfo().length?'копии перед обновлениями':'',store.broken().length||store.status==='broken'?'сохранённый текст повреждённых данных':'',p?`прежние данные (${prevN(p)})`:''].filter(Boolean),
+      also=[x.slice(0,-1).join(', '),x[x.length-1]].filter(Boolean).join(' и ');
+    wipeAsk(keep?`Файл копии сохранён? ${what}. Их ещё можно будет вернуть кнопкой «Вернуть прежние данные»${prevLost()}.${also?` Без возврата: ${also}.`:''} Нажмите ещё раз`
+      :`Точно? ${what}${also?', а также '+also:''}. Вернуть будет нельзя. Нажмите ещё раз`);return}
   /* a quick double tap is not a confirmation */
   if(Date.now()-b.dataset.armed<600) return;
-  wipeReset();b.disabled=true;b.textContent='Очищаю…';
+  const hard=wipeHard;wipeReset();b.disabled=true;b.textContent='Очищаю…';
   const st=state.settings, keep={};
   for(const k of Object.keys(st)) if(/^seed|^limitSet$|^limitDefault$|^brokerPctHist$|^brokerSkip$|^show[A-Z]|^tripAllow$|^tripLeft$/.test(k)) keep[k]=st[k];
   /* set up by the first run: the steps come again, as on a new phone (else legacy tiles would show) */
   const next=st.cats?.set?{budget:0,limitSet:true,limitDefault:true,showBroker:false,showTrips:false,showZakat:false}:{...keep,budget:st.budget===undefined?LEGACY_LIMIT:st.budget,limitSet:true,...(st.budget===undefined?{limitDefault:true}:{}),brokerPct:st.brokerPct??10};
-  /* «Откладывать %» stays off — its account, empty now, stays away with it */
-  if(next.showBroker===false) next.accounts={hidden:['broker']};
-  state.editing=null;state.recon=null;state.xferOpen=false;
-  try{await store.clearAll(next);toast(zw?'Всё очищено: записи, долги, остатки счетов и закят удалены':'Всё очищено: записи, долги и остатки счетов удалены');if(frNeed()){closeBk();firstRun()}}
-  catch(e){toast(e?.code==='quota_exceeded'?saveErr(e):'Не получилось очистить. Попробуйте ещё раз.')}
-  b.disabled=false;b.textContent='Очистить всё';
+  /* «Откладывать %» stays off — its account, empty now, stays away with it. Not for whom the steps come again: accounts of one's own would
+     hold them back (frFresh), and the first owner's set of accounts and tiles would show instead */
+  if(next.showBroker===false&&!st.cats?.set) next.accounts={hidden:['broker']};
+  state.editing=null;state.recon=null;state.xferOpen=false;let ask='';
+  try{await store.clearAll(next,hard);const steps=frNeed();
+    if(store.prevInfo()){toast('Всё очищено. Прежние данные ещё можно вернуть');if(!steps)$('prevBtn').scrollIntoView?.({block:'nearest'})}
+    else toast(zw?'Всё очищено: записи, долги, остатки счетов и закят удалены':'Всё очищено: записи, долги и остатки счетов удалены');
+    if(steps){closeBk();firstRun()}}
+  catch(e){if(e?.code==='no_room')ask='Памяти не хватает, чтобы оставить прежние данные: после очистки вернуть их будет нельзя. Файл копии сохранён? Нажмите ещё раз, чтобы удалить насовсем';
+    else toast(e?.code==='quota_exceeded'?saveErr(e):'Не получилось очистить. Попробуйте ещё раз.')}
+  b.disabled=false;b.textContent='Очистить всё';if(ask){wipeAsk(ask);wipeHard=true}
 };
 /* a backup file is checked whole before anything is replaced: one bad date, sum or name stops it with the reason, and nothing changes */
 const NOT_BACKUP='Это не резервная копия «Моих расходов». Выберите файл .json, скачанный из приложения.';
@@ -8153,7 +8207,7 @@ function normBackup(d){
 let restorePend=null, restoreT;
 const restoreReset=()=>{const b=$('restoreBtn');clearTimeout(restoreT);restorePend=null;b.textContent='Загрузить копию';b.style.color='';b.setAttribute('aria-label','Загрузить резервную копию')};
 const nRec=d=>`${d.items.length} ${plural(d.items.length,'запись','записи','записей')}, ${d.debts.length} ${plural(d.debts.length,'долг','долга','долгов')}`;
-/* «Вернуть прежние данные» (owner's choice, 11.11.2026): there while the data «Загрузить копию» replaced are kept one step back
+/* «Вернуть прежние данные» (owner's choice, 11.11.2026): there while the data «Загрузить копию» replaced or «Очистить всё» cleared are kept one step back
    (store.prevInfo) — with the day they were replaced. The first tap says what comes back, the second does it; what is on screen
    goes one step back in their place, so the button stays and undoes it */
 let prevPend=0, prevT;
@@ -8166,12 +8220,17 @@ $('prevBtn').onclick=async()=>{
     say(b.textContent);b.scrollIntoView?.({block:'center'});prevT=setTimeout(prevReset,15000);return}
   /* a quick double tap is not a confirmation */
   if(Date.now()-prevPend<600) return;
-  prevReset();state.editing=null;state.recon=null;state.xferOpen=false;
+  prevReset();await prevGo();
+};
+/* they come back: from here, or from the first step of the first run */
+async function prevGo(){
+  const p=store.prevInfo();if(!p)return;
+  state.editing=null;state.recon=null;state.xferOpen=false;
   try{await store.prevBack()}catch(x){toast(x?.code==='no_prev'?'Прежние данные не читаются — вернуть их нельзя. Текущие данные не изменились.':saveErr(x));prevLabel();return}
   toast('Прежние данные возвращены: '+prevN(p));
-};
-/* what the next replacing takes away for good: only one set is kept to go back to (audit 23.12.2026) */
-const prevLost=()=>{const p=store.prevInfo();return p&&(p.items||p.debts)?`, а прежние (${prevN(p)}) вернуть будет нельзя`:''};
+}
+/* what the next replacing takes away for good: only one set is kept to go back to (audit 23.12.2026). Nothing on screen to put in its place — it stays */
+const prevLost=()=>{const p=store.filled&&store.prevInfo();return p&&(p.items||p.debts)?`, а прежние (${prevN(p)}) вернуть будет нельзя`:''};
 /* «Вернуть данные до обновления» (owner, 23.12.2026): there while copies put aside before updates are kept (store.updInfo). It opens the list
    of them; a copy's first tap says what goes, the second brings it back the way a loaded copy comes — what was on screen goes one step back */
 let updPend=null, updT;
@@ -8314,11 +8373,14 @@ function newCats(on,save){
    everyday spending, separate payments, the sections. Fresh: no records, no debts, nothing of the person's own in the settings, the limit
    still the app's default — the default is saved on the very first opening (migrate), so a run left halfway comes again next time.
    Whoever has records, or a limit of their own after «Очистить всё», never sees it. Not shown where nothing can be kept, or while there
-   is something to bring back (damaged text, the data a copy replaced, a copy put aside before an update) */
+   is something to bring back in the settings (damaged text, a copy put aside before an update). The data cleared or replaced one step back come back from its first step */
 const frFresh=()=>{const s=state.settings;return !state.items.length&&!state.debts.length&&s.limitDefault===true&&!['cats','accounts','wallets','zakat','tripStart','tripBegun','brokerOwed'].some(k=>s[k])};
-const frNeed=()=>frFresh()&&!store.status&&!store.broken().length&&!store.prevInfo()&&!store.updInfo().length;
-/* how it is open: from its icon — no hint; in a phone's browser — how to put it on the home screen */
-const frWhere=()=>navigator.standalone||matchMedia('(display-mode: standalone)').matches?'':IOS?'ios':/Android/.test(navigator.userAgent)?'android':'';
+const frNeed=()=>frFresh()&&!store.status&&!store.broken().length&&!store.updInfo().length;
+/* how it is open: from its icon — no hint; in a phone's browser — how to put it on the home screen; app — in a window inside another app
+   (a messenger's): no icon can be made there, and its storage is its own. On iPhone such a window has no service worker, on Android it says wv */
+const frWhere=()=>{const u=navigator.userAgent, a=/Android/.test(u);
+  if(navigator.standalone||matchMedia('(display-mode: standalone)').matches||!IOS&&!a)return '';
+  return (IOS?isSecureContext&&!navigator.serviceWorker:/; wv\)/.test(u))?'app':IOS?'ios':'android'};
 /* the data are no longer fresh (saved here, a copy loaded, another open copy of the app): the steps go */
 let frEl=null;
 const frBye=()=>{const b=frEl;if(!b)return;frEl=null;document.activeElement?.blur?.();document.querySelector('.app').inert=false;b.classList.add('bye');setTimeout(()=>b.remove(),380)};
@@ -8339,13 +8401,25 @@ function firstRun(){
   const steps=[
     ()=>{const w=frWhere(), st=(p,t,n)=>`<div class="fr-step"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}${n?`<small>${n}</small>`:''}</span></div>`,
         PLUS='<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>', PHONE='<rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M11 18.5h2"/>';
-      body.innerHTML=`<div class="fr-hero${w?'':' mid'}"><img src="icon-tree-192.png" alt=""><h1>Мои расходы</h1><p class="fr-sub">Без регистрации. ${storageScope()}</p></div>`
-      +(w==='ios'?`<section class="panel"><div class="fr-cap">Сначала — на экран «Домой»</div>
-      ${st('<path d="M12 15V3.5M8 7l4-3.8L16 7M7 11H5.5v9.5h13V11H17"/>','Нажмите «Поделиться» в Safari','Не видно — кнопка в меню «•••»')}${st(PLUS,'Выберите «На экран „Домой“»')}${st(PHONE,'Откройте приложение с нового значка')}
-      <p class="fr-note">Начинать лучше сразу там: записи из Safari на новый значок не переходят, и Safari может их удалить, если долго не заходить.</p></section>`
+      const p=store.prevInfo();
+      body.innerHTML=`<div class="fr-hero${w?' small':' mid'}"><img src="icon-tree-192.png" alt=""><h1>Мои расходы</h1><p class="fr-sub">Без регистрации. ${w?'Записи хранятся только на этом устройстве.':storageScope()}</p></div>`
+      +(p?`<section class="panel fr-prev"><div class="fr-cap">Прежние данные</div><p class="fr-note">${prevN(p)}. Их ещё можно вернуть.</p><div class="fr-add"><button type="button" data-prev="back">Вернуть</button><button type="button" data-prev="drop" aria-live="polite">Удалить насовсем</button></div></section>`:'')
+      +(w==='app'?`<section class="panel"><div class="fr-cap">Сначала — в браузер</div>
+      <p class="fr-warn"><b>Открыли в мессенджере? Откройте в Safari или Chrome.</b> Здесь записи могут пропасть, и значок на экран не добавить.</p>
+      <div class="fr-add"><button type="button" data-link>Скопировать ссылку</button></div></section>`
+      :w==='ios'?`<section class="panel"><div class="fr-cap">Сначала — на экран «Домой»</div>
+      <p class="fr-warn"><b>Начинайте с нового значка.</b> Записи из Safari на него не переходят, и Safari может их удалить, если долго не заходить.</p>
+      ${st('<path d="M12 15V3.5M8 7l4-3.8L16 7M7 11H5.5v9.5h13V11H17"/>','Нажмите «Поделиться» в Safari','В меню слева от адреса. В старых iOS — внизу экрана или под «•••»')}${st(PLUS,'Выберите «Добавить на экран „Домой“»','Не видно — нажмите «Показать больше»')}${st(PHONE,'Откройте приложение с нового значка')}</section>`
       :w?`<section class="panel"><div class="fr-cap">Сначала — на главный экран</div>
-      ${st('<path stroke-width="3.6" d="M12 5h.01M12 12h.01M12 19h.01"/>','Откройте меню браузера','Три точки в углу')}${st(PLUS,'Выберите «Добавить на главный экран»')}${st(PHONE,'Откройте приложение с нового значка')}
+      ${st('<path stroke-width="3.6" d="M12 5h.01M12 12h.01M12 19h.01"/>','Откройте меню браузера','Три точки в углу')}${st(PLUS,'Выберите «Установить и создать ярлык», затем «Установить»','В старых версиях — «Добавить на главный экран»')}${st(PHONE,'Откройте приложение с нового значка')}
       <p class="fr-note">Так оно открывается сразу, без браузера.</p></section>`:'');
+      const lk=body.querySelector('[data-link]');if(lk)lk.onclick=async()=>toast(await copyText(location.origin+location.pathname)?'Ссылка скопирована. Вставьте её в Safari или Chrome':'Не получилось скопировать. Откройте меню этого окна и выберите «Открыть в браузере»');
+      body.querySelectorAll('[data-prev]').forEach(x=>x.onclick=async()=>{
+        if(x.dataset.prev==='back'){await prevGo();if(frEl&&F.step===0)go(0);return}
+        if(!x.dataset.at){x.dataset.at=Date.now();x.textContent='Точно? Нажмите ещё раз';x.classList.add('ask');setTimeout(()=>{if(x.isConnected){delete x.dataset.at;x.textContent='Удалить насовсем';x.classList.remove('ask')}},8000);return}
+        /* a quick double tap is not a confirmation */
+        if(Date.now()-x.dataset.at<600)return;
+        await store.prevDrop();go(0);toast('Прежние данные удалены насовсем')});
       next.textContent=w?'Начать без значка':'Начать';next.disabled=false;alt.textContent='У меня есть копия'},
     ()=>{
       const added=bank=>F.acc.some(a=>a.k==='card'&&(a.bank?.id===bank.id||sameBank(bank,a.name)));

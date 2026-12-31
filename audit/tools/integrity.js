@@ -30,7 +30,8 @@ module.exports = {
     HTMLAnchorElement.prototype.click=function(){downloaded=this.download.endsWith('.json')};
     await $('bkGo').onclick();
     const at=state.settings.lastBackup;
-    if(!downloaded||!at||$('bkGo')||$('toast').querySelector('button')||
+    // Дата записывается сама, без ответа человека. Кнопка в сообщении одна: «Файла нет» (список А, 31.12.2026).
+    if(!downloaded||!at||$('bkGo')||[...$('toast').querySelectorAll('button')].map(b=>b.textContent).join()!=='Файла нет'||
         JSON.parse(localStorage['expenses-v1']).settings.lastBackup!==at)return false;
     const now=Date.now;
     try{
@@ -39,6 +40,48 @@ module.exports = {
       Date.now=()=>at+7*864e5;render();
       return !!$('bkGo');
     }finally{Date.now=now}
+  },
+  async '«Файла нет» возвращает прежнюю дату копии и напоминание, более новую дату не трогает'() {
+    HTMLAnchorElement.prototype.click=()=>{};
+    const no=async()=>{[...$('toast').querySelectorAll('button')].find(b=>b.textContent==='Файла нет').click();await new Promise(f=>setTimeout(f,50))};
+    const saved=()=>JSON.parse(localStorage['expenses-v1']).settings.lastBackup||0, old=Date.now()-8*864e5;
+    for(const was of [0,old]){
+      await store.patchSettings({lastBackup:was});
+      await $('backupBtn').onclick();
+      if(!saved()||$('bkGo'))return false;
+      await no();
+      if(saved()!==was||!$('bkGo')||!/не засчитана/.test($('toast').textContent))return false;
+    }
+    await $('backupBtn').onclick();
+    const later=Date.now()+5;
+    await store.patchSettings({lastBackup:later});
+    await no();
+    return saved()===later;
+  },
+  async '«Очистить всё» оставляет прежние данные в запасе, копия поверх пустого его не занимает'() {
+    const n=state.items.length, sum=walletValue('sber'), wipe=()=>store.clearAll({limitSet:true,budget:30000});
+    await wipe();
+    if(state.items.length||store.prevInfo()?.items!==n)return false;
+    await store.replaceAll({items:[{id:'x1',type:'out',cat:'lunch',acc:'sber',amount:1,date:'2026-11-01',created:1}],settings:{limitSet:true}});
+    if(state.items.length!==1||store.prevInfo()?.items!==n)return false;
+    await store.prevBack();
+    if(state.items.length!==n||walletValue('sber')!==sum||store.prevInfo()?.items!==1)return false;
+    await wipe();await wipe();
+    return !store.prevInfo()&&!Object.keys(localStorage).some(k=>/-prev|-upd-|-broken/.test(k));
+  },
+  async '«Очистить всё» без места для запаса ничего не удаляет, пока не согласились'() {
+    const text=()=>localStorage['expenses-v1'], n=state.items.length;
+    await store.patchSettings({pad:'я'.repeat(3000000)});
+    // копия больше половины памяти: прежний текст переезжает целиком
+    await store.clearAll({limitSet:true});
+    if(state.items.length||store.prevInfo()?.items!==n)return false;
+    await store.prevBack();
+    for(let k=0,size=4000000;size>=1;size=size>>1)try{localStorage['other'+k++]='a'.repeat(size)}catch(e){}
+    const before=text();let code='';
+    try{await store.clearAll({limitSet:true})}catch(e){code=e.code}
+    if(code!=='no_room'||text()!==before||state.items.length!==n||store.status)return false;
+    await store.clearAll({limitSet:true},true);
+    return !state.items.length&&!store.prevInfo()&&!text().includes('salary');
   },
   async 'отмена отправки и ошибка скачивания оставляют напоминание'() {
     await store.patchSettings({lastBackup:0});

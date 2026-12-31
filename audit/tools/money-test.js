@@ -1,7 +1,7 @@
 // Проверка расчёта денег: лимит, итоги месяца, долг себе на брокер, командировка, остатки счетов, долг;
 // затем закят и долги — 8 случаев, счета с переводами — 7, отчёт командировки через кнопку «Закончилась» — 3,
 // оплата и «Пересчитать» закята с кнопками провала ниже нисаба — 10, «+ Получено» командировочные — 2,
-// выключатели разделов и сумма командировочных — 18, первый запуск (шаги нового человека) — 3, лимит по месяцам — 8, копия перед обновлением — 3,
+// выключатели разделов и сумма командировочных — 18, первый запуск (шаги нового человека) — 5, лимит по месяцам — 8, копия перед обновлением — 3,
 // файл со старого адреса — 2,
 // срок закята заранее и «Не знаю дату» — 12, срок возврата долга — 9, итоги за год и таблицы за месяц, год и всё время — 8, свой лимит у категории — 14, с каких доходов откладывать — 12, код на вход и пароль на копию — 8,
 // один счёт уже выбран и своя плитка из «Другого» — 13, каждый на своём наборе записей;
@@ -329,6 +329,8 @@ const LEFTGOT = `const num=s=>+String(s).replace(/[^\\d,−-]/g,'').replace('−
 
 // Первый запуск (23.12.2026): шаги видит только тот, у кого ничего нет и лимит — по умолчанию. [что проверяем, набор, что ждём, что нажать или null]
 const FSET = (q, v) => `{const e=document.querySelector('#fr ${q}');e.value='${v}';e.dispatchEvent(new Event('input',{bubbles:true}))}`, FTAP = q => `document.querySelector('#fr ${q}').click();await w(80);`, FNEXT = FTAP('.submit');
+const WIPED = { items: [out('2026-11-06', 'grocery', 500, 'sber')], debts: [], settings: { budget: 20000, limitSet: true, limitDefault: false, cats: { set: 1 }, accounts: { hidden: ['cash', 'tbank', 'vtb', 'broker', 'piggy', 'pocket'] },
+  showBroker: false, showZakat: false, showTrips: false, wallets: { sber: { amount: 50000, at: OCT1 } } } };
 const FIRST = [
   // Сбер 8 200 − 500 = 7 700; лимит 20 000 − 500 = 19 500; разовая покупка 15 000 наличными — вне лимита; доход 10 000 на Сбер: 17 700, «откладывать» выключено — долга нет
   ['новый человек прошёл шаги: лимит, счёт, плитки, разделы', { items: [], debts: [], settings: { budget: 30000, limitSet: true, limitDefault: true } },
@@ -336,7 +338,13 @@ const FIRST = [
     `r.was=!!document.querySelector('#fr');${FNEXT}${FTAP('[data-bank=sber]')}${FSET('[data-s="1"]', '8 200')}${FNEXT}${FSET('#frLim', '20 000')}${FNEXT}${FTAP('[data-c=grocery]')}${FNEXT}${FTAP('[data-c=uonce]')}${FNEXT}${FNEXT}await w(700);
      const c=WALLETS[0].id, d=iso(new Date()), a=(type,cat,acc,amount)=>store.add({type,cat,acc,amount,date:d,created:Date.now(),note:''});await a('out','grocery',c,500);await a('out','uonce','pocket',15000);await a('in','salary',c,10000);await w(300);`],
   ['есть записи — шагов нет, суммы те же', SEED, { was: false, steps: false, left: 24848.75, inLimit: 5151.25, outside: 10500, plate: true, show: [null, null, null] }, `r.was=!!document.querySelector('#fr');`],
-  ['пусто, но лимит свой (после «Очистить всё») — шагов нет', { items: [], debts: [], settings: { budget: 35000, limitSet: true, limitDefault: false } }, { was: false, steps: false, left: 35000 }, `r.was=!!document.querySelector('#fr');`]
+  ['пусто, но лимит свой (после «Очистить всё») — шагов нет', { items: [], debts: [], settings: { budget: 35000, limitSet: true, limitDefault: false } }, { was: false, steps: false, left: 35000 }, `r.was=!!document.querySelector('#fr');`],
+  // «Очистить всё» у прошедшего шаги (список А, 31.12.2026): они приходят снова, счета и плитки прежнего владельца не подставляются; «Вернуть» — всё как было:
+  // Сбер 50 000 − 500 = 49 500, лимит 20 000 − 500 = 19 500
+  ['«Очистить всё» после шагов: шаги снова, прежние данные в запасе', WIPED, { was: false, steps: true, acc: null, n: 0, kept: 1, text: 'Прежние данные1 запись, 0 долгов. Их ещё можно вернуть.' },
+    `r.was=!!document.querySelector('#fr');` + BK + `$('wipeBtn').click();await w(700);$('wipeBtn').click();await w(900);r.acc=state.settings.accounts??null;r.n=state.items.length;r.kept=store.prevInfo()?.items;r.text=document.querySelector('#fr .fr-prev').textContent.replace(/Вернуть.*/,'').replace(/\u00a0/g,' ');`],
+  ['… и «Вернуть» с первого шага: записи, счёт и лимит прежние, шагов нет', WIPED, { steps: false, left: 19500, inLimit: 500, card: 49500, n: 1, kept: null },
+    BK + `$('wipeBtn').click();await w(700);$('wipeBtn').click();await w(900);document.querySelector('#fr [data-prev=back]').click();await w(700);r.n=state.items.length;r.kept=store.prevInfo();`]
 ];
 const FIRSTGOT = `const r=window.__r||{}, s=state.settings, num=id=>+String($(id)._full??$(id).textContent).replace(/[^\\d,−-]/g,'').replace('−','-').replace(',','.'), t=g=>tilesOf(g).map(c=>c.name).join();
   return {...r,steps:!!document.querySelector('#fr')||document.querySelector('.app').inert,left:num('total'),inLimit:num('limitSpent'),outside:num('limitLine'),card:walletValue(WALLETS[0].id),daily:t('daily'),sep:t('sep'),
