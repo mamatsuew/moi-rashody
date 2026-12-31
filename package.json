@@ -2,6 +2,7 @@
   "name": "moi-rashody",
   "private": true,
   "scripts": {
+    "build:public": "node audit/tools/cache-version.js && node audit/tools/public-site.js",
     "check": "node audit/tools/lint.js && node audit/tools/cache-version.js && node --test audit/tools/calculations.test.js",
     "test:money": "node audit/tools/money-test.js",
     "test:pwa": "node --test audit/tools/pwa-test.js",

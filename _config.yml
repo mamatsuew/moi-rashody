@@ -1,0 +1,24 @@
+# Additional exclusions for branch-based GitHub Pages builds with Jekyll.
+exclude:
+  - .claude
+  - .github
+  - .vscode
+  - audit
+  - design-lab
+  - dev-tools
+  - node_modules
+  - vendor
+  - work
+  - package.json
+  - package-lock.json
+  - iphone.html
+  - icon.svg
+  - AUDIT_REPORT_2026-10-18.md
+  - AUDIT_REPORT_2026-10-20.md
+  - AUDIT_REPORT_2026-11-11.md
+  - AUDIT_REPORT_2026-12-30_STAGE_2.md
+  - AUDIT_REPORT_2026-12-30_STAGE_3.md
+  - AUDIT_REPORT_UI_2026-10-21.md
+  - CLAUDE.md
+  - README.md
+  - ИНСТРУКЦИЯ.md

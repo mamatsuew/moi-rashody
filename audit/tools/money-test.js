@@ -248,9 +248,8 @@ const SECTS = [
   ['оба выключены: лимит и долг себе те же, плашки «Не отложено на брокерский счёт» нет, кнопка «Лимит»', SECT({ showBroker: false, showZakat: false }),
     { inLimit: 5151.25, left: 24848.75, brokerOwed: 6685.18, plate: false, box: false, seg: 'Лимит' }, null],
   ['ключей нет — всё включено, как раньше', SEED, { inLimit: 5151.25, brokerOwed: 6685.18, plate: true, box: true, seg: 'Брокер', show: [null, null] }, null],
-  // 500 по сверке + 6 185,18 — до выключения; включили 20.11: с этой минуты новых доходов нет — 0
-  ['«Откладывать %» выключить и включить кнопкой: долг себе с сегодняшнего дня — 0', SEED,
-    { show: [true, null], brokerOwed: 0, plate: false, box: true, toast: '«Откладывать %» включено — считается с сегодняшнего дня' }, BK + SW('swBroker') + SW('swBroker')],
+  ['«Откладывать %» выключить и включить кнопкой: сохраняются сверка и последующие начисления', SEED,
+    { show: [true, null], brokerOwed: 6685.18, plate: true, box: true, toast: '«Откладывать %» включено — процент с новых доходов' }, BK + SW('swBroker') + SW('swBroker')],
   ['… и «Отменить»: долг себе снова 6 685,18, «Откладывать %» выключено', SEED,
     { show: [false, null], brokerOwed: 6685.18, plate: false, box: false }, BK + SW('swBroker') + SW('swBroker') + `$('toast').querySelector('[data-u]').click();await w(600);`],
   ['закят выключен: год не считается и не записывается', { ...ZS([], [], '2025-06-01'), settings: { ...ZS([], [], '2025-06-01').settings, showZakat: false } },
@@ -268,7 +267,7 @@ const SECTS = [
     { trips: null, segs: ['Расходы', 'Доходы', 'Командировка', 'Брокер', 'Сравнение'], toast: 'Командировка идёт — выключить можно после «Закончилась» на «Итогах»' }, BK + SW('swTrip')],
   ['без командировки — выключаются кнопкой', { items: [], debts: [], settings: { budget: 30000, limitSet: true, lastBackup: NOW } },
     { trips: false, segs: ['Расходы', 'Доходы', 'Брокер', 'Сравнение'], tpage: false, toast: 'Командировки выключены' }, BK + SW('swTrip')],
-  // выключенный раздел исчезает целиком (Али, 23.12.2026): плитки, пустой «Брокерский счёт»; записи и суммы на месте
+  // выключенный раздел исчезает целиком (23.12.2026): плитки, пустой «Брокерский счёт»; записи и суммы на месте
   ['«Откладывать %» выключили, на «Брокерском счёте» пусто: счёт и плитки «Брокер», «Дивиденды» пропали', EMPTYB,
     { show: [false, null], bhid: true, btiles: [], money: 50000, xto: 'sber' }, BK + SW('swBroker')],
   ['… включили снова: счёт и плитки вернулись', EMPTYB,
@@ -675,7 +674,7 @@ const KEYS = [
   ['сумма, начатая с запятой → 0,5', '#amount', [',', '5'], '0,5'],
   ['сумма: вторая запятая не ставится', '#amount', ['1', ',', ',', '2'], '1,2'],
   ['сумма: ⌫ стирает одну цифру', '#amount', ['1', '2', '3', 'del'], '12'],
-  ['имя «Дал в долг»: каждое слово с заглавной', '#dName', [...'али ахмедов'], 'Али Ахмедов'],
+  ['имя «Дал в долг»: каждое слово с заглавной', '#dName', [...'анна петрова'], 'Анна Петрова'],
   ['комментарий: заглавная только в начале', '#dNote', [...'за обед'], 'За обед'],
   ['долгое «е» → «Ё»', '#dNote', [['е', 600], 'ж'], 'Ёж'],
   ['стёр всё ⌫ — заглавная снова', '#dNote', ['ж', 'del', 'у'], 'У'],
@@ -765,7 +764,7 @@ const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--
       say(!miss.length, what, Object.fromEntries(miss.map(k => [k, g[k]])), Object.fromEntries(miss.map(k => [k, exp[k]])));
     } };
   const say = (ok, what, got, want) => { if (!ok) bad.push(what); console.log(`${ok ? 'верно ' : 'НЕ ТАК'}  ${what}${ok ? '' : `\n         получили ${JSON.stringify(got)}, ждали ${JSON.stringify(want)}`}`); };
-  const checks=Object.entries({...require('./integrity.js'),...require('./repeat.js'),...require('./debt-dates.js'),...require('./cents.js'),...require('./rounding.js'),...require('./regression-stage3.js')});
+  const checks=Object.entries({...require('./regression-stage4.js'),...require('./integrity.js'),...require('./repeat.js'),...require('./debt-dates.js'),...require('./cents.js'),...require('./rounding.js'),...require('./regression-stage3.js')});
   for(const [name,check] of checks){
     if(!selected())continue;
     await ev(`localStorage.clear();return 1`);await open();

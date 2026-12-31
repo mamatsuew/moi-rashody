@@ -9,7 +9,10 @@ const { join } = require('node:path');
 const { once } = require('node:events');
 const { chromium } = require('playwright-core');
 
-const root = join(__dirname, '../..');
+const { buildPublicSite } = require('./public-site');
+const { readdirSync, rmSync } = require('node:fs');
+const root = buildPublicSite();
+require('node:test').after(() => rmSync(root, {recursive:true, force:true}));
 const read = file => readFileSync(join(root, file));
 const html = read('index.html').toString();
 const worker = read('sw.js').toString();
@@ -25,6 +28,9 @@ const assets = new Set([
 const types = { png: 'image/png', woff2: 'font/woff2', webmanifest: 'application/manifest+json' };
 
 test('PWA — установка, офлайн, смена версии и восстановление', { timeout: 60000 }, async t => {
+  const published = readdirSync(root, { recursive:true, withFileTypes:true })
+    .filter(f=>f.isFile()).map(f=>require('node:path').relative(root,join(f.parentPath,f.name)));
+  assert.deepEqual(published.sort(), ['index.html','sw.js',...assets].sort());
   assert.equal(manifest.id, scope);
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.start_url, './');
@@ -174,4 +180,70 @@ test('PWA — установка, офлайн, смена версии и во�
   await checkData();
   assert.deepEqual(errors, []);
   t.diagnostic('При потере обеих копий оболочки новая страница открылась из сети без записи под старой версией');
+});
+
+test('Профили, независимость категорий и выбор процента', {timeout: 60000}, async t => {
+  const pw = require('playwright-core');
+  const browser = process.env.TEST_WEBKIT ? await pw.webkit.launch() :
+    await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' });
+  t.after(() => browser.close());
+  const errors = [];
+  async function open(context) {
+    const p = await context.newPage();
+    p.on('pageerror', e => errors.push(e.message));
+    p.setDefaultTimeout(5000);
+    await p.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== 'http://127.0.0.1:4811') return route.abort();
+      const f = url.pathname.slice(1);
+      return !f ? route.fulfill({ contentType:'text/html; charset=utf-8', body:html }) :
+        assets.has(f) ? route.fulfill({path:join(root,f)}) : route.abort();
+    });
+    await p.goto('http://127.0.0.1:4811/');
+    return p;
+  }
+  async function first() {
+    const p = await open(await browser.newContext({...pw.devices['iPhone 13'],serviceWorkers:'block'}));
+    await p.waitForSelector('#fr');
+    assert.deepEqual(await p.evaluate(()=>[state.settings.budget,state.items.length]),[0,0]);
+    for(const q of ['.submit','.submit','.fr-alt','[data-c=bus]','[data-c=snack]','.submit','[data-c=zakat]','.submit'])
+      await p.click('#fr '+q);
+    assert.equal(await p.locator('#fr [aria-checked=true]').count(),0);
+    return p;
+  }
+  const p = await first();
+  await p.click('#fr .submit');
+  await p.waitForSelector('#fr',{state:'detached'});
+  assert.deepEqual(await p.evaluate(()=>[WALLETS.map(a=>a.id),tripAllow(),tripLeftTo(),brokerPctOf(),
+    state.settings.showZakat,tilesOf('sep').map(c=>c.id),tilesOf('daily').map(c=>c.name)]),
+    [['pocket'],0,'',0,false,['zakat'],['Транспорт','Напитки','Другое']]);
+  await p.evaluate(async()=>{
+    await store.add({type:'in',cat:'salary',acc:'pocket',amount:1000,date:iso(new Date()),created:Date.now(),note:''});
+    setTab('money');$('bkOpen').click();
+  });
+  await p.click('#swBroker');
+  await p.click('#rateCancel');
+  assert.equal(await p.evaluate(()=>state.settings.showBroker),false);
+  await p.click('#swBroker');
+  for(const v of ['0','101','7₽5','7,5']){
+    await p.fill('#rateInput',v);
+    await p.click('#rateForm [type=submit]');
+    if(v!=='7,5')await p.waitForSelector('#rateErr');
+  }
+  await p.waitForSelector('#rateForm',{state:'hidden'});
+  assert.deepEqual(await p.evaluate(()=>[brokerPctOf(),brokerOwed()]),[7.5,0]);
+  const sibling = await open(p.context());
+  assert.deepEqual(await sibling.evaluate(()=>[brokerPctOf(),state.items.length]),[7.5,1]);
+  const b = await first();
+  await b.click('#fr [data-k=broker]');
+  assert.equal(await b.inputValue('#frPct'),'');
+  await b.click('#fr .submit');
+  await b.waitForSelector('#frPctErr');
+  await b.fill('#frPct','3,25');
+  await b.locator('#frPct').blur();
+  await b.click('#fr .submit');
+  await b.waitForSelector('#fr',{state:'detached'});
+  await b.reload();
+  assert.deepEqual(await b.evaluate(()=>[brokerPctOf(),state.items.length]),[3.25,0]);
+  assert.deepEqual(errors,[]);
 });

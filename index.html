@@ -7,7 +7,7 @@
 <script>try{var t=localStorage.getItem('rashody-theme');document.documentElement.setAttribute('data-theme',(t==='dark'||t==='light'||t==='day')?t:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'day'))}catch(e){}try{if(localStorage.getItem('expenses-v1-lock'))document.documentElement.classList.add('locked')}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Мои расходы</title>
-<meta name="description" content="Ведите учёт доходов и расходов, счетов, долгов, командировочных и закята. Записи хранятся только на вашем устройстве.">
+<meta name="description" content="Учёт расходов и доходов без регистрации. Выберите свои счета, категории и лимиты. Данные хранятся локально.">
 <!-- the colour of the browser's own bars follows the look: black for the phone's dark appearance, night-blue for the light one -->
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#17243C">
@@ -639,7 +639,7 @@ input.num::placeholder{font-family:var(--f-body)}
 .recs .itemacts{padding-top:0;gap:0 12px}
 .recs .itemacts .linkbtn,.recs .itemacts .del{min-height:var(--h-m)}
 .recs .itemacts .del{padding-block:6px}
-/* Записи: сетка шрифтов 12/14/16/18/22 и высот 36/44 (Али, 14.11.2026) */
+/* Записи: сетка шрифтов 12/14/16/18/22 и высот 36/44 (14.11.2026) */
 :root #viewHistory .monthbar .title{font-size:18px}
 :root #viewHistory #scopeFilter button{min-height:30px;padding-block:0}
 :root #viewHistory #scopeFilter{padding:3px}
@@ -652,7 +652,7 @@ input.num::placeholder{font-family:var(--f-body)}
 #accFilter .chip::after{content:"";position:absolute;inset:-8px 0}
 .recs .item{font-size:14px;min-height:44px;box-sizing:border-box;padding-block:2px}
 .recs .itemacts .linkbtn,.recs .itemacts .del{font-size:14px}
-/* «Изменить» и «Удалить» — две плитки 104×36 справа, так же в листе категории «Итогов»; цвета — общие правила с #recent (Али, 09.12.2026) */
+/* «Изменить» и «Удалить» — две плитки 104×36 справа, так же в листе категории «Итогов»; цвета — общие правила с #recent (09.12.2026) */
 .recs .itemacts{flex-wrap:nowrap;gap:8px;padding-block:6px;justify-content:flex-end}
 .recs .itemacts>button{flex:0 0 104px;min-width:0;min-height:32px;margin:0;padding:0;display:grid;place-items:center;text-align:center;font-size:14px;font-weight:500;border-radius:10px;text-decoration:none}
 #recent .item{font-size:var(--fs-sm);gap:var(--sp-2);padding-block:3px}
@@ -949,7 +949,7 @@ input.num::placeholder{font-family:var(--f-body)}
 .bkpanel h3{margin:0 2px}
 .bkset{display:flex;flex-direction:column}
 #taForm label{font-weight:500}
-#taForm input{flex:1 1 0;width:auto;min-width:0}
+#taForm input,#rateForm input{flex:1 1 0;width:auto;min-width:0}
 /* «Остаток»: whose the trip money left is — under the trip sum */
 .tlrow{display:flex;align-items:center;gap:var(--sp-2);margin-top:var(--sp-2);font-weight:500}
 .tlrow[hidden]{display:none}
@@ -1891,7 +1891,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0}
   [data-theme="light"] #addBox .seg:has(#sOwn[aria-pressed="true"]) .sv-cap{background:var(--seg-own)}
   [data-theme="light"] #addBox .seg:has(#sTrip[aria-pressed="true"]) .sv-cap{background:var(--seg-trip)}
   :root #addBox .chipbtn{font-size:14px;min-height:var(--h-s);padding:4px 12px}
-  /* «Учёт»: единая сетка шрифтов 12/14/16/18/22 (крупное число карточки — 32, решение Али 14.11.2026) и высот 36/44, как на «Долгах» */
+  /* «Учёт»: единая сетка шрифтов 12/14/16/18/22 (крупное число карточки — 32, 14.11.2026) и высот 36/44, как на «Долгах» */
   :root #viewLedger h2,:root .sumcard #sumLabel{font-size:12px}
   :root .sumcard .lmsg{font-size:12px;margin:-3px 0}
   :root .sumcard .theme-toggle{width:var(--h-m);height:var(--h-m);font-size:16px}
@@ -1909,7 +1909,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0}
   :root .ghost{font-size:var(--fs-base)}
   /* the sums of the zakat card on Деньги stand three in a row: at 15px they run into the card's padding on a 375–390px phone */
   :root .zline .zcols b{font-size:14px}
-  /* окно «На что?» ровнее (Али, 15.11.2026): один промежуток 6px между плитками и по вертикали, «Другое» высотой 44, «ОТДЕЛЬНО» с равными отступами */
+  /* окно «На что?» ровнее (15.11.2026): один промежуток 6px между плитками и по вертикали, «Другое» высотой 44, «ОТДЕЛЬНО» с равными отступами */
   :root #sheet .tiles:not(.accs){gap:6px}
   :root #sheet .tiles:not(.accs)>.tile:is([data-pick=other],[data-pick=t_other],[data-pick=in_other]):last-child:nth-child(4n+1):nth-child(n+6){min-height:44px;padding-block:0}
   :root #sheet .tiles:not(.accs)+h3{margin-block:8px -4px}
@@ -1921,29 +1921,29 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0}
   /* длинная подпись категории занимает всю строку, не задевая соседние плитки */
   :root #sheet .tiles:not(.accs)>.tile{overflow-wrap:normal;-webkit-hyphens:none;hyphens:none}
   @media (max-width:380px){:root #sheet .tiles:not(.accs)>.tile{letter-spacing:-.02em}}
-  /* иконки категорий крупнее (Али, 15.11.2026): круг 38px, значок 20px; плитка выше на 6px */
+  /* иконки категорий крупнее (15.11.2026): круг 38px, значок 20px; плитка выше на 6px */
   :root #sheet .tiles:not(.accs)>.tile .ic{width:38px;height:38px;font-size:20px}
   :root #sheet .tiles:not(.accs)>.tile{min-height:calc(59px + 2.4em);justify-content:flex-start;padding-top:9px}
-  /* плитки категорий без оболочки — только круг и подпись (Али, 04.12.2026) */
+  /* плитки категорий без оболочки — только круг и подпись (04.12.2026) */
   :root #sheet .tiles:not(.accs)>.tile{background:none;border-color:transparent}
-  /* и ближе друг к другу (Али, 04.12.2026): плитка по высоте — ровно круг и две строки подписи, между рядами 2px.
+  /* и ближе друг к другу (04.12.2026): плитка по высоте — ровно круг и две строки подписи, между рядами 2px.
      Поднятая пальцем — тоже без прямоугольника: тень только у круга */
   :root #sheet .tiles:not(.accs){row-gap:2px}
   :root #sheet .tiles:not(.accs)>.tile{min-height:calc(52px + 2.4em);padding-top:4px;padding-bottom:4px}
-  /* плотнее (Али, 04.12.2026): ряд по своей подписи, а не всегда под две строки; блоки ближе, низ окна меньше */
+  /* плотнее (04.12.2026): ряд по своей подписи, а не всегда под две строки; блоки ближе, низ окна меньше */
   :root #sheet .tiles:not(.accs)>.tile{min-height:0;padding-top:2px;padding-bottom:2px}
   :root #sheet:not(.cats):has(.tiles:not(.accs)) .sheet-body{gap:8px}
   :root #sheet:has(.tiles:not(.accs)) .sheet-panel{padding-bottom:14px}
-  /* ещё плотнее без смены кругов (Али, 05.12.2026): подпись ближе к кругу, меньше места под заголовком, у «ОТДЕЛЬНО» и внизу */
+  /* ещё плотнее без смены кругов (05.12.2026): подпись ближе к кругу, меньше места под заголовком, у «ОТДЕЛЬНО» и внизу */
   :root #sheet .tiles:not(.accs)>.tile{gap:2px}
   :root #sheet:not(.cats):has(.tiles:not(.accs)) .sheet-panel{gap:8px;padding-bottom:10px}
   :root #sheet .tiles:not(.accs)+h3{margin-block:4px -6px}
-  /* одинаковый отступ 10px везде (Али, 05.12.2026): от краёв окна, под заголовком, между рядами (подпись → круг), вокруг «ОТДЕЛЬНО».
+  /* одинаковый отступ 10px везде (05.12.2026): от краёв окна, под заголовком, между рядами (подпись → круг), вокруг «ОТДЕЛЬНО».
      Между столбцами 2px вместо 6 — плитки не видны, а ширина столбца та же, что при -10px («Развлечение» в одну строку на 393) */
   :root #sheet:not(.cats):has(.tiles:not(.accs)) .sheet-panel{padding-top:10px;gap:7px;padding-bottom:7px}
   :root #sheet .tiles:not(.accs){row-gap:4px;column-gap:2px;margin-inline:-6px}
   :root #sheet .tiles:not(.accs)+h3{margin-inline:-6px;margin-block:-1px}
-  /* повседневные и доходы — 5 в ряд, как «Отдельно» (Али, 05.12.2026): от 430px, шрифт 11px — уже «Развлечени/е» ломается, там 4.
+  /* повседневные и доходы — 5 в ряд, как «Отдельно» (05.12.2026): от 430px, шрифт 11px — уже «Развлечени/е» ломается, там 4.
      Одинокая последняя плитка — при 5n+1, а не 4n+1 */
   @media (min-width:430px){
     :root #sheet:not(.cats) .tiles:is([data-tg="daily"],[data-tg="in"]){grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -1969,9 +1969,9 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0}
   #wallets .whead .kop,#wallets .wrow .kop{font-size:12px}
   #wallets .wrow b:not(.none){font-size:16px}
   #wallets .whead,#wallets .wrow,#wallets .wrow:last-child,#viewMoney .zline .zh,#viewMoney .zline .zr2{min-height:40px}
-  /* строки счетов и заголовки групп плотнее (Али, 04.12.2026: 34; 05.12.2026: 36) */
+  /* строки счетов и заголовки групп плотнее (04.12.2026: 34; 05.12.2026: 36) */
   #wallets .wrow,#wallets .wrow:last-child,#wallets .whead{min-height:36px}
-  /* и закят так же (Али, 04.12.2026): заголовок и строки 34, карточка — по содержимому */
+  /* и закят так же (04.12.2026): заголовок и строки 34, карточка — по содержимому */
   #viewMoney .zline .zh,#viewMoney .zline .zr2{min-height:34px}
   #viewMoney .zline{min-height:0}
   #viewMoney .zline .zr2 b{font-size:16px}
@@ -2037,12 +2037,12 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0}
   #sheetBody .itemacts>button{flex:0 0 104px;min-width:0;min-height:36px;margin:0;padding:0;display:grid;place-items:center;text-align:center;font-size:14px;font-weight:500;border-radius:10px}
   #sheetBody .itemacts .linkbtn{color:var(--accent);background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent)}
   #sheetBody .itemacts .del{color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent);border:1px solid color-mix(in srgb,var(--bad) 35%,transparent)}
-  /* «Последние записи» на «Учёте»: 104×36 справа, как «Записи»; их цвета синего вида — и у «Записей» (.recs), Али 09.12.2026 */
+  /* «Последние записи» на «Учёте»: 104×36 справа, как «Записи»; их цвета синего вида — и у «Записей» (.recs) */
   #recent .itemacts{flex-wrap:nowrap;gap:8px;padding-block:6px;justify-content:flex-end}
   #recent .itemacts>button{flex:0 0 104px;min-width:0;min-height:36px;margin:0;padding:0;display:grid;place-items:center;text-align:center;font-size:14px;font-weight:500;border-radius:10px}
   :is(#recent,.recs) .itemacts .linkbtn{color:var(--accent);background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent)}
   :is(#recent,.recs) .itemacts .del{color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent);border:1px solid color-mix(in srgb,var(--bad) 35%,transparent)}
-  /* тёмный вид (Али, 14.11.2026): «Изменить» серая, «Удалить» бордовая — и под «Последними записями», и в окне категории */
+  /* тёмный вид (14.11.2026): «Изменить» серая, «Удалить» бордовая — и под «Последними записями», и в окне категории */
   [data-theme="dark"] :is(#recent,#sheetBody,.recs) .itemacts .linkbtn{color:var(--ink);background:var(--inset);border:1px solid var(--field-line)}
   [data-theme="dark"] :is(#recent,#sheetBody,.recs) .itemacts .del{color:var(--on-fill);background:var(--burgundy);border:1px solid var(--burgundy)}
   /* the windows «счёт» and «Перевод» stand in the middle of the screen, as «Данные и копия» (owner, 14.11.2026); the keypad's room is still taken by html.pad-open */
@@ -2215,6 +2215,35 @@ html.veil:not(.locked,.asking) .lk-in{visibility:hidden}
 :root[data-theme=day] .tabs .badge{color:white;background:#9C4B13}
 :root[data-theme=day] :is(#statSeg,#scopeFilter,#addBox .seg) .sv-cap{background:white;box-shadow:0 1px 5px #14233b1a,inset 0 0 0 1px #dce5ef}
 :root[data-theme=day] .tabs .tab-cap{--cap-tint:#bddaff}
+
+/* Compact typography for the five main views. Preserve uppercase section headings. */
+:root[data-theme=light]{--muted:#a8b7d1;--accent:#8cb3ff;--tab-ico:#9eb4dc;--ico-on:#c4d9ff}
+:root[data-theme=dark]{--muted:#bfb5bc;--burgundy-light:#f0849e;--ico-on:#ffb5c5}
+#viewLedger #sumLabel,#viewMoney .mtot .lbl,#viewDebts .debt-overview .lbl{font-size:13px;font-weight:600;line-height:1.28}
+#viewLedger :is(#addH,#recentH),#viewStats .bd h3,#viewDebts :is(#oweH,#debtListH),#wallets .whead h3{font-size:clamp(12px,3.55vw,14px);font-weight:600;line-height:1.25;letter-spacing:.04em;text-transform:uppercase}
+#viewMoney #moneyAsOf,#viewDebts #debtSub{font-size:13px;font-weight:400}
+#viewHistory .title,#viewStats .title{font:600 clamp(15px,4.5vw,18px)/1.25 var(--f-body);letter-spacing:.04em}
+:is(#recent,#list) .item .what b,:is(#recent,#list) .item .amt,#viewStats .bar :is(.val,.name),#wallets .wrow .wn{font-size:15px;font-weight:500}
+:is(#recent,#list) .item .what :is(span,.acct),#viewDebts .dgroup small,#viewStats .val small{font-size:13px!important;font-weight:400!important;line-height:1.3}
+#viewHistory .dayhead .num>span{font-size:13px}
+#viewHistory .dayhead h3{font-size:15px;font-weight:600}
+#viewDebts #debtTotal{font-size:28px}
+#viewDebts .sumv,#wallets .wv b{font-weight:500}
+#viewStats #statSeg button{font-size:clamp(11px,3.32vw,14px);padding-inline:1px}
+#viewStats .mcol{padding-block:8px}
+#viewStats .mcol>span{font-size:13px;font-weight:500}
+#viewStats .mcol b{font-weight:600}
+#viewMoney .whead b{font-weight:600}
+#viewLedger #addBox .seg button{font-size:15px}
+@media(max-width:359px){
+#viewLedger :is(#recentH,#addH){font-size:12px;letter-spacing:.02em}
+#viewLedger #toHistory{font-size:13px}
+#viewHistory .title{font-size:14px;letter-spacing:.02em}
+#viewStats .mcol>span{font-size:12px}
+#viewDebts .dgroup small{font-size:12px!important}
+}
+#viewMoney .mfoot button{padding-bottom:8px}
+@media(min-width:380px){#viewStats #statSeg button{font-size:13px}}
 </style>
 </head>
 <body>
@@ -2258,7 +2287,7 @@ const Guard=(()=>{
   function draw(){
     const r=lock(), w=mode==='lock'||mode==='off'?left(r):0, fg=mode==='forgot', n=$('lkNote');
     $('lkT').textContent={lock:'Введите код',forgot:'Забыли код?',new:'Придумайте код',again:'Повторите код',off:'Введите код, чтобы выключить'}[mode]||'';
-    n.textContent=mode==='new'?'4 цифры, не от телефона и не от банка. Если забудете, код можно снять через сутки. Записи останутся.'
+    n.textContent=mode==='new'?'Введите 4 цифры. Код ограничивает вход, но не шифрует записи. Забытый код можно снять через сутки.'
       :fg?`Код снимется сам через сутки: ${when(Date.now()+DAY)}. Записи останутся на месте. Вспомните раньше — просто введите его.`
       :mode==='lock'&&r?.ask?`Код снимется ${when(r.ask+DAY)}`:'';
     n.hidden=!n.textContent;
@@ -2405,7 +2434,14 @@ const Guard=(()=>{
         <div class="dp-head"><div class="dp-t"><b id="bkT" tabindex="-1">Настройки и копия</b></div><button type="button" class="dp-x" data-bkclose aria-label="Закрыть">✕</button></div>
         <h3>Разделы</h3>
         <div class="bkset">
-          <button type="button" class="pswitch" id="swBroker" role="switch" aria-checked="true"><span>Откладывать % с дохода</span><i aria-hidden="true"></i></button>
+          <button type="button" class="pswitch" id="swBroker" aria-controls="rateForm" role="switch" aria-checked="true"><span>Откладывать % с дохода</span><i aria-hidden="true"></i></button>
+          <form id="rateForm" class="inline-edit" hidden novalidate>
+            <label for="rateInput">% дохода</label>
+            <input id="rateInput" class="num" inputmode="decimal" autocomplete="off" aria-describedby="rateErr">
+            <button type="submit" class="ghost">Включить</button>
+            <button type="button" class="linkbtn" id="rateCancel">Отмена</button>
+            <p class="err" role="alert" id="rateErr" hidden></p>
+          </form>
           <button type="button" class="bfrom" id="bfBtn" aria-expanded="false" aria-controls="bfList"><span>С каких доходов</span><small id="bfNow"></small></button>
           <div class="bflist" id="bfList" role="group" aria-label="С каких доходов откладывать" hidden></div>
           <button type="button" class="pswitch" id="swZakat" role="switch" aria-checked="true"><span>Закят</span><i aria-hidden="true"></i></button>
@@ -2420,9 +2456,9 @@ const Guard=(()=>{
         </div>
         <h3>Данные</h3>
         <p class="storenote" id="storeNote">Загрузка…</p>
-        <p class="storenote" id="passNote" hidden>Копия — с паролем. Забудете его — файл не откроется</p>
+        <p class="storenote" id="passNote" hidden>Новые копии защищены паролем. Таблицы CSV сохраняются без пароля.</p>
         <div class="bkgrid">
-          <button class="ghost" id="tabBtn" aria-expanded="false" aria-controls="tabList" aria-label="Скачать таблицу записей для Excel">Таблица Excel</button>
+          <button class="ghost" id="tabBtn" aria-expanded="false" aria-controls="tabList" aria-label="Таблица CSV для Excel, без пароля">Таблица CSV</button>
           <button class="ghost" id="backupBtn" aria-label="Скачать резервную копию">Скачать копию</button>
           <div class="bktab" id="tabList" role="group" aria-label="За какое время таблица" hidden>
             <button class="ghost" id="exportBtn" aria-label="Скачать таблицу за месяц">Месяц</button>
@@ -2634,8 +2670,8 @@ const Guard=(()=>{
    The order here is the one order of the categories everywhere they are listed (the tiles of «На что?», the edit form, the comparison), but for «Отдельно», which has SEP_ORDER:
    it never follows how often one is used, so a tile stays where the finger remembers it; «Другое» goes last in its group */
 const CATS=[
-  {id:'bus',name:'Маршрутка',g:'daily',c:'p1',kw:['маршрутка','автобус','проезд']},
-  {id:'snack',name:'Сушняк',g:'daily',c:'p7',kw:['сушняк','сок','соки','кофе','тоник','вода','энергетик']},
+  {id:'bus',name:'Маршрутка',g:'daily',c:'p1',kw:['транспорт','маршрутка','автобус','проезд']},
+  {id:'snack',name:'Сушняк',g:'daily',c:'p7',kw:['напитки','сушняк','сок','соки','кофе','тоник','вода','энергетик']},
   {id:'lunch',name:'Питание вне дома',g:'daily',c:'p2',kw:['обед','ужин','завтрак','столовая','кафе','питание','фастфуд','шаурма','бургер','пицца']},
   {id:'subs',name:'Связь и подписки',g:'daily',c:'p8',kw:['впн','vpn','премиум','мегафон','связь','wifi','интернет','телефон','подписка','ии','claude','клод','chatgpt','gpt','чатгпт','нейросеть','нейросети']},
   {id:'grocery',name:'Продукты',g:'daily',c:'p3',kw:['продукты','магазин','хлеб']},
@@ -2654,7 +2690,7 @@ const CATS=[
   {id:'trip_extra',name:'Добавлено на командировку',g:'sep',c:'p6',kw:[],auto:true},
   {id:'salary',name:'Зарплата',g:'in',c:'p3',kw:['зп','зарплата']},
   {id:'stipend',name:'Стипендия',g:'in',c:'p1',kw:['стипендия','стипедия']},
-  {id:'side',name:'Подработка',g:'in',c:'p4',kw:['ггнту','подработка','гид']},
+  {id:'side',name:'Подработка',g:'in',c:'p4',kw:['подработка']},
   {id:'bonus',name:'Премии',g:'in',c:'p5',kw:['премия','премии']},
   {id:'dividends',name:'Дивиденды',g:'in',c:'p6',kw:['дивиденды','дивы']},
   {id:'interest',name:'% с продаж',g:'in',c:'p7',kw:['%','проценты','процент','продажи','продаж','комиссия']},
@@ -2845,8 +2881,9 @@ const accName=s=>typeof s==='string'?s.replace(/[<>&"'`]/g,'').replace(/\s+/g,' 
 /* an account of his own as it may be kept: its id never one of the app's own nor a part of every object */
 const accOk=c=>!!c&&typeof c.id==='string'&&/^a[0-9a-z]{4,16}$/.test(c.id)&&!!accName(c.name)&&ACC_G.some(([g])=>g===c.g)&&ACC_COLORS.includes(c.color);
 let accSig=null;
+const debtAccount=legacy=>newSet()?ACCS[0]?.[0]||'':legacy;
 function applyAccs(a=state.settings.accounts||{}){
-  const sig=JSON.stringify(a);if(sig===accSig)return;accSig=sig;
+  const sig=JSON.stringify([newSet(),a]);if(sig===accSig)return;accSig=sig;
   const own=(o,k)=>o&&hasOwn(o,k)?o[k]:undefined, nm=a.names||{}, co=a.colors||{}, hid=a.hidden||[], gi=g=>ACC_G.findIndex(x=>x[0]===g), ic=id=>{const v=own(a.icons,id);return ICONS.includes(v)?v:''};
   /* his order inside a group (held and moved on «Деньги»), the rest after it as they were */
   const ord=Array.isArray(a.order)?a.order:[], at=x=>{const i=ord.indexOf(x.w.id);return i<0?1e3+x.n:i};
@@ -2863,9 +2900,10 @@ function applyAccs(a=state.settings.accounts||{}){
   put(WFROM,all.map(w=>[w.id,w.gen||`со счёта «${w.name}»`]));put(WTO,all.map(w=>[w.id,'на '+(w.acc||(w.renamed?`счёт «${w.name}»`:w.name))]));
   /* the forms on «Долги» list the accounts too: drawn again, the account picked stays (gone — the first one) */
   for(const [id,def,none] of [['oAcc','tbank','Не зачислять — уже учтено'],['dAcc','cash','Не списывать — уже учтено']]){const s=$(id);if(!s)continue;
-    const v=s.options.length?s.value:def;s.innerHTML=[...ACCS.map(([k,n])=>`<option value="${k}">${esc(n)}</option>`),`<option value="">${none}</option>`].join('');
+    const keep=s.selectedIndex>=0&&(!newSet()||!s.closest('.wmodal').hidden);
+    const v=keep?s.value:debtAccount(def);s.innerHTML=[...ACCS.map(([k,n])=>`<option value="${k}">${esc(n)}</option>`),`<option value="">${none}</option>`].join('');
     s.value=v===''||ACCS.some(([k])=>k===v)?v:(ACCS[0]?.[0]||'');
-    /* the account the app picks is the list's default: else the update check takes it for one Али picked and never reloads */
+    /* the account the app picks is the list's default: else the update check takes it for a user selection and never reloads */
     for(const o of s.options)o.defaultSelected=o.selected}
 }
 const isTrip=i=>i.scope==='trip'||['trip','tripin'].includes(catOf(i.cat).g);
@@ -2916,12 +2954,15 @@ function categorySums(list){
   for(const i of list){const c=catOf(i.cat).id;m[c]=(m[c]||0)+kp(i.amount)}
   return Object.fromEntries(Object.entries(m).map(([id,v])=>[id,v/100]));
 }
-/* set up by the steps of the first run (they leave cats.set): a new person. The app's first owner never went through them, his data and his
-   old copies have no such mark — that is how the two are told apart when a setting was never typed */
+/* Profiles created by the setup wizard have cats.set. Older backups do not. */
 const newSet=()=>!!state.settings.cats?.set;
-/* the sum «+ Получено» puts in: his own from «Настройки и копия»; none or a broken one — 28 500, the first owner's; for a new person 0:
-   the field stays empty (tripAllowIn), the sum is theirs to type */
-const TRIP_ALLOWANCE=28500, tripAllow=()=>{const v=+state.settings.tripAllow;return v>0&&v<=MAX_ENTRY?v:newSet()?0:TRIP_ALLOWANCE}, tripAllowIn=()=>{const v=tripAllow();return v?vIn(v):''};
+const PROFILE_ACCOUNTS={pocket:'Наличные',cash:'Резерв',piggy:'Накопления'};
+function accountBase(id){
+  const base=BASE_ACCS.find(b=>b.id===id);
+  return base&&newSet()&&PROFILE_ACCOUNTS[id]?{...base,name:PROFILE_ACCOUNTS[id]}:base;
+}
+/* Keep the legacy suggestion only for profiles predating setup. */
+const LEGACY_TRIP_ALLOWANCE=28500, tripAllow=()=>{const v=+state.settings.tripAllow;return v>0&&v<=MAX_ENTRY?v:newSet()?0:LEGACY_TRIP_ALLOWANCE}, tripAllowIn=()=>{const v=tripAllow();return v?vIn(v):''};
 /* whose the trip money left is (settings.tripLeft): 'own' — his income, as ever; 'back' — given back to the employer; '' — a new person
    who hasn't said yet: «Закончилась» asks */
 const tripLeftTo=()=>{const v=state.settings.tripLeft;return v==='own'||v==='back'?v:newSet()?'':'own'};
@@ -2929,7 +2970,7 @@ const tripLeftTo=()=>{const v=state.settings.tripLeft;return v==='own'||v==='bac
 const isBack=i=>catOf(i.cat).id==='t_back';
 
 let now=new Date();
-const state={find:null,findN:100,retAcc:{},editItem:null,recon:null,xfer:{from:'tbank',to:'broker'},items:[],debts:[],settings:{},y:now.getFullYear(),m:now.getMonth(),
+const state={find:null,findN:100,retAcc:{},editItem:null,recon:null,xfer:{},items:[],debts:[],settings:{},y:now.getFullYear(),m:now.getMonth(),
   type:'out',scope:'own',editing:null,tab:'ledger',ready:false};
 let store=null;
 
@@ -3213,7 +3254,9 @@ function initStore(){
     if(s.status) return;
     const st=state.settings, patch={};
     /* default monthly spending limit; «лимит … по умолчанию · изменить» on Учёт opens the limit window to change it. limitDefault: it says «по умолчанию» until he saves his own */
-    if(!st.limitSet) Object.assign(patch,{budget:DEFAULT_LIMIT,limitSet:true,limitDefault:true});
+    if(!st.limitSet) Object.assign(patch,{limitSet:true,limitDefault:true},s.size
+      ?{budget:LEGACY_LIMIT}
+      :{budget:0,showBroker:false,showTrips:false,showZakat:false});
     /* the broker value from the zakat settings of older versions moves to the account on «Деньги» */
     Object.assign(patch,brokerOne(st)||{});
     /* only the days of balances typed before: no message if the browser can't keep them now — the next start tries again */
@@ -3561,7 +3604,7 @@ function renderLedger(){
   /* «Перевести» opens the transfer on «Деньги» as its «⇄ Перевод между счетами» does: closed, the focus goes back to that link (this button
      is left on a hidden tab). The sum as in every field — with a comma */
   if($('oPay')) $('oPay').onclick=e=>{fresh();const v=+e.currentTarget.dataset.v;setTab('money');$('xOpen')?.focus({preventScroll:true});
-    /* from the account the last transfer to the broker came from (owner, 11.12.2026: it was always ВТБ); none yet — the first card */
+    /* from the account the last transfer to the broker came from; none yet — the first card */
     const ok=id=>id!=='broker'&&WALLETS.some(w=>w.id===id),
       last=state.items.filter(i=>typeOf(i)==='tr'&&i.to==='broker'&&ok(i.from)).reduce((m,i)=>!m||i.date>m.date||i.date===m.date&&(+i.created||0)>(+m.created||0)?i:m,null);
     state.xfer={from:last?.from||(WALLETS.find(w=>w.g==='card'&&ok(w.id))||WALLETS.find(w=>ok(w.id)))?.id||'',to:'broker',amount:vIn(v)};state.xferOpen=true;render();$('xForm')?.scrollIntoView?.({block:'center'})};
@@ -4120,7 +4163,7 @@ function renderTrip(t){
    as they were; 0 — nothing is put aside. Before any change: the one % set, 10 by default (a wipe in older versions stored 0 — not set) */
 /* the % at that moment and since when it is in force (0 — always was) */
 function brokerRate(t){
-  const h=state.settings.brokerPctHist;if(!Array.isArray(h)||!h.length) return {pct:+state.settings.brokerPct||10,from:0};
+  const h=state.settings.brokerPctHist;if(needsRate())return {pct:0,from:0};if(!Array.isArray(h)||!h.length) return {pct:+state.settings.brokerPct||10,from:0};
   let p=10,f=-1;for(const x of h){const a=+x.from||0;if(a<=t&&a>=f){f=a;p=+x.pct||0}}return {pct:p,from:Math.max(f,0)};
 }
 const brokerPctAt=t=>brokerRate(t).pct;
@@ -4179,6 +4222,7 @@ function brokerOwed(raw){
 function renderSets(){
   const s=state.settings, t=$('taInput'), tr=tripsOn();
   $('swBroker').setAttribute('aria-checked',s.showBroker!==false);$('swZakat').setAttribute('aria-checked',s.showZakat!==false);$('swTrip').setAttribute('aria-checked',tr);
+  if(!needsRate())closeRate();
   renderBf();
   $('taForm').hidden=!tr;if(!t.dataset.v) t.value=t.defaultValue=tripAllowIn();t.placeholder=tripAllow()?'':'Впишите свою';
   $('tlRow').hidden=!tr;$('tlRow').querySelectorAll('[data-tl]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tl===tripLeftTo()));
@@ -4281,14 +4325,14 @@ function renderBroker(inc,own){
   return o!==null&&o>=0.01?`<div class="alert al-ic"><span class="al-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span><span class="al-two"><span>Не отложено на брокерский счёт</span><b>${money(o)}</b></span><button class="primary" id="oPay" data-v="${Math.round(o*100)/100}">Перевести</button></div>`:'';
 }
 
-const DEFAULT_LIMIT=30000;
+const LEGACY_LIMIT=30000;
 /* each month remembers its limit (owner, 23.12.2026). settings.budget — the limit now: this month and the ones after it. settings.budgetHist —
    what it was before: [{upTo:'2026-11',v:30000}] — «up to November it was 30 000», oldest first. A month takes the first line that reaches it,
    none — budget: a month that ends keeps its limit with nothing to write down, and data without the list count as before.
    A line that doesn't read (data damaged by hand) is passed over */
 const MON_RE=/^\d{4}-(0[1-9]|1[0-2])$/;
 const limHist=(s=state.settings)=>(Array.isArray(s.budgetHist)?s.budgetHist:[]).filter(x=>x&&MON_RE.test(x.upTo)&&Number.isFinite(x.v)&&x.v>=0).sort((a,b)=>a.upTo<b.upTo?-1:a.upTo>b.upTo?1:0);
-const limitAt=(k=monthKey())=>{const h=limHist().find(x=>x.upTo>=k), b=state.settings.budget;return h?h.v:b===undefined?DEFAULT_LIMIT:+b||0};
+const limitAt=(k=monthKey())=>{const h=limHist().find(x=>x.upTo>=k), b=state.settings.budget;return h?h.v:b===undefined?LEGACY_LIMIT:+b||0};
 const monPrev=k=>{const [y,m]=k.split('-').map(Number);return m>1?`${y}-${pad(m-1)}`:`${y-1}-12`};
 const nowKey=()=>monthKey(now.getFullYear(),now.getMonth());
 /* the limit typed with the month k on screen → the settings to save. This month: it counts from now on, the months before keep theirs.
@@ -4347,7 +4391,7 @@ function selIn(x){if(!x)return;let t=0;const go=()=>{if(x.value&&document.active
   x.addEventListener('focus',()=>{t=Date.now();go();requestAnimationFrame(go);setTimeout(go,60);setTimeout(go,200)});
   for(const ev of ['mouseup','touchend'])x.addEventListener(ev,e=>{if(Date.now()-t<350&&e.cancelable){e.preventDefault();go()}})}
 const limForm=(p,budget)=>{const er=`<p class="err" role="alert" id="${p}Err" hidden></p>`, f=limitFor(monthKey());
-  return `<form class="inline-edit" id="${p}Form" novalidate>${p==='lim'?er:''}<input id="${p}Input" class="num" inputmode="decimal" placeholder="30 000" value="${budget?vIn(budget):''}" aria-label="Лимит личных расходов на месяц"${f?` aria-describedby="${p}For"`:''}><button class="ghost" type="submit">Сохранить</button><button class="linkbtn" type="button" id="${p}Cancel">Отмена</button>${f?`<small class="lim-for" id="${p}For">${f}</small>`:''}${p==='lim'?'':er}</form>`};
+  return `<form class="inline-edit" id="${p}Form" novalidate>${p==='lim'?er:''}<input id="${p}Input" class="num" inputmode="decimal" placeholder="Сумма" value="${budget?vIn(budget):''}" aria-label="Лимит личных расходов на месяц"${f?` aria-describedby="${p}For"`:''}><button class="ghost" type="submit">Сохранить</button><button class="linkbtn" type="button" id="${p}Cancel">Отмена</button>${f?`<small class="lim-for" id="${p}For">${f}</small>`:''}${p==='lim'?'':er}</form>`};
 function limFormOn(p,budget,done,then){
   const bf=$(p+'Form'), er=$(p+'Err'), inp=$(p+'Input'), k=monthKey();
   selIn(inp);
@@ -4364,7 +4408,7 @@ function limFormOn(p,budget,done,then){
 }
 function renderBudget(spent,out){
   const box=$('budgetBox'), budget=limitAt();
-  const meter=$('limitMeter'), lo=$('limitOf'), def=state.settings.limitDefault&&budget===DEFAULT_LIMIT&&!limHist().some(x=>x.upTo>=monthKey());
+  const meter=$('limitMeter'), lo=$('limitOf'), def=state.settings.limitDefault&&budget===LEGACY_LIMIT&&!limHist().some(x=>x.upTo>=monthKey());
   /* the month card («Л»): the state, its label, the big sum (_full: kept for fitBig), the line under it, the bar */
   const card=$('sumCard'), big=$('total'), lbl=$('sumLabel'), msg=$('limitMsg');
   $('limitSpent').textContent=money(spent);
@@ -4651,12 +4695,19 @@ function catSetHtml(){
 /* the icons to pick: one pressed; with none — for an account, which may go without */
 const icGrid=(on,none)=>`<div class="icgrid" role="group" aria-label="Значок">${none?`<button type="button" data-ic="" aria-pressed="${!on}" aria-label="Без значка">—</button>`:''}${ICONS.map(i=>`<button type="button" data-ic="${i}" aria-pressed="${i===on}">${i}</button>`).join('')}</div>`;
 const icBind=(f,E)=>f.querySelectorAll('[data-ic]').forEach(b=>b.onclick=()=>{E.ic=b.dataset.ic;f.querySelectorAll('[data-ic]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+/* Reset to the setup vocabulary without renaming any saved categories. */
+function catDefault(id){
+  if(!newSet())return CAT0[id];
+  if(id==='bonus')return 'Премия';
+  if(id==='invest')return 'Накопления';
+  return NEW_CATS.find(c=>c.id===id)?.name||CAT0[id];
+}
 function catEdHtml(){
   const e=state.accEd, nw=e.newg;
   if(nw) return `<div class="wmodal accmod" role="dialog" aria-modal="true" aria-labelledby="aeT"><div class="sheet-bg" data-accback></div><form class="wallet-edit accset" id="ceForm" novalidate><div class="dp-head"><div class="dp-t"><b id="aeT" tabindex="-1">Новая категория</b></div><button type="button" class="dp-x" data-accback aria-label="Назад">✕</button></div><p>Раздел «${esc(GH[nw])}».</p>
     <p class="accl">Название</p><input id="ceName" maxlength="24" autocomplete="off" placeholder="Например, Кофе" value="${esc(e.name??'')}" aria-label="Название" aria-describedby="ceErr"><p class="accl">Значок</p>${icGrid(e.ic??'🏷️')}
     <p class="err" role="alert" id="ceErr" hidden></p><div class="row"><button class="primary" type="submit">Добавить</button><button class="linkbtn" type="button" data-accback>Отмена</button></div></form></div>`;
-  const c=e.cat&&CAT[e.cat], def=c?CAT0[c.id]:GH0[e.gh], cur=c?c.name:GH[e.gh];
+  const c=e.cat&&CAT[e.cat], def=c?catDefault(c.id):GH0[e.gh], cur=c?c.name:GH[e.gh];
   return `<div class="wmodal accmod" role="dialog" aria-modal="true" aria-labelledby="aeT"><div class="sheet-bg" data-accback></div><form class="wallet-edit accset" id="ceForm" novalidate><div class="dp-head"><div class="dp-t"><b id="aeT" tabindex="-1">${c?'Категория':'Раздел'} «${esc(cur)}»</b></div><button type="button" class="dp-x" data-accback aria-label="Назад">✕</button></div>
     <p class="accl">Название</p><input id="ceName" maxlength="24" autocomplete="off" placeholder="${esc(def)}" value="${esc(e.name??cur)}" aria-label="Название" aria-describedby="ceErr"><p>Пусто — вернётся «${esc(def)}».</p>
     ${c?`<p class="accl">Значок</p>${icGrid(e.ic??ICON[c.id])}`:''}
@@ -4687,7 +4738,7 @@ function bindCatEd(E){
     if(await saveSettings({cats:c},true)) toast(`Категория «${nm}» добавлена`,()=>saveSettings({cats:prev}));
     else{state.accEd=E;render();say(saveErr(saveSettings.err))}};return}
   /* one write; «Отменить» puts back what was there. A failed save: the window stays as it was, and says why */
-  const save=async reset=>{fresh();const c=JSON.parse(JSON.stringify(state.settings.cats||{})), id=E.cat||E.gh, k=E.cat?'names':'groups', def=E.cat?CAT0[id]:GH0[id];
+  const save=async reset=>{fresh();const c=JSON.parse(JSON.stringify(state.settings.cats||{})), id=E.cat||E.gh, k=E.cat?'names':'groups', def=E.cat?catDefault(id):GH0[id];
     const nm=reset?'':accName($('ceName').value), prev=state.settings.cats;
     /* two tiles with one name can't be told apart in «Итоги» and the edit form (as with accounts); the app's own two «Другое» stay */
     if(E.cat&&nm&&nm!==def&&CATS.some(x=>x.id!==id&&x.name.toLowerCase()===nm.toLowerCase())){const r=$('ceErr');r.textContent='Категория с таким названием уже есть.';r.hidden=false;$('ceName').focus({preventScroll:true});return}
@@ -4696,7 +4747,8 @@ function bindCatEd(E){
     if($('ceMax')){const s=reset?'':$('ceMax').value.trim();m=s?parseNum(s):0;
       if(isNaN(m)||m>MAX_ENTRY&&m!==m0){const r=$('ceErr');r.textContent=isNaN(m)?NUM_ERR+'.':BIG_ERR();r.hidden=false;fieldErr($('ceMax'),r);$('ceMax').focus({preventScroll:true});return}
       if(m!==m0)maxPut(c,id,m)}
-    c[k]={...c[k]};if(nm&&nm!==def)c[k][id]=nm;else delete c[k][id];
+    c[k]={...c[k]};
+    if((nm||def)!==(E.cat?CAT0[id]:GH0[id]))c[k][id]=nm||def;else delete c[k][id];
     if(E.cat){const ic=reset?ICON0[id]:E.ic??ICON[id];c.icons={...c.icons};if(ic!==ICON0[id])c.icons[id]=ic;else delete c.icons[id]}
     const was=limCan(CAT[id])&&inLim(id,nowKey()), on=limCan(CAT[id])&&(reset?LIM0(id):E.lim??was);if(on!==was)limPut(c,id,on);
     state.accEd=null;
@@ -4728,10 +4780,16 @@ function accDrop(w,gone){const a=JSON.parse(JSON.stringify(state.settings.accoun
   if(!gone){a.hidden=[...new Set([...(a.hidden||[]),w.id])];return {accounts:a}}
   a.custom=(a.custom||[]).filter(c=>c.id!==w.id);a.hidden=(a.hidden||[]).filter(x=>x!==w.id);if(a.veil)a.veil=a.veil.filter(x=>x!==w.id);if(a.icons)delete a.icons[w.id];delete ws[w.id];
   return {accounts:a,wallets:ws}}
+/* An unused bank preset is available under Add card. Keep genuine archived accounts accessible. */
+function unusedPreset(w){
+  if(!newSet()||!accHidden(w.id)||w.custom||w.renamed||w.g!=='card')return false;
+  const s=state.settings;
+  return !s.wallets?.[w.id]&&!s.accounts?.colors?.[w.id]&&!s.accounts?.icons?.[w.id]&&!accUsed(w.id)&&!evList().some(r=>r.acc===w.id);
+}
 function accSetHtml(){
   if(state.accSet.cats) return catSetHtml();
   const o=state.accSet.open;
-  const gs=ACC_G.map(([g,h,one])=>{const l=ALL_ACCS.filter(w=>w.g===g), on=o.includes(g);
+  const gs=ACC_G.map(([g,h,one])=>{const l=ALL_ACCS.filter(w=>w.g===g&&!unusedPreset(w)), on=o.includes(g);
     return `<div class="accg${on?' open':''}"><button type="button" class="accg-h" data-accg="${g}" aria-expanded="${on}"><span>${h}</span><small>${l.filter(w=>!accHidden(w.id)).length}</small><b aria-hidden="true">›</b></button>
       <div class="accg-b"><div>${l.map(w=>{const hid=accHidden(w.id);const ve=veiled(w.id);return `<div class="accr${hid?' off':''}"><button type="button" class="accb" data-acced="${w.id}" aria-label="${w.name}${hid?', скрыт':''}: изменить"><i style="background:${w.color||'var(--muted)'}"></i><span>${w.ic?w.ic+' ':''}${w.name}${hid?'<small>скрыт</small>':''}</span></button>${hid?'':`<button type="button" class="veil" data-veil="${w.id}" aria-pressed="${ve}" aria-label="${w.name}: скрыть сумму">${EYE(ve)}</button>`}${RH}</div>`}).join('')}
       <button type="button" class="accr add" data-accnew="${g}">+ Добавить ${one}</button></div></div></div>`}).join('');
@@ -4739,7 +4797,7 @@ function accSetHtml(){
 }
 function accEdHtml(){
   if(state.accSet.cats) return catEdHtml();
-  const e=state.accEd, w=e.id?ALL_ACCS.find(x=>x.id===e.id):null, base=w&&BASE_ACCS.find(b=>b.id===w.id), g=e.g||w.g, col=e.color||w?.color;
+  const e=state.accEd, w=e.id?ALL_ACCS.find(x=>x.id===e.id):null, base=w&&accountBase(w.id), g=e.g||w.g, col=e.color||w?.color;
   const gn=ACC_G.find(x=>x[0]===g), name=e.name??(w?w.name:''), hid=w&&accHidden(w.id), ic=e.ic??(w?.ic||'');
   const sw=ACC_COLORS.map(c=>`<button type="button" data-acccol="${c}" style="background:${c}" aria-pressed="${c===col}" aria-label="Цвет ${c}"></button>`).join('');
   const grp=!base?`<p class="accl">Группа</p><div class="accseg" role="group" aria-label="Группа">${ACC_G.map(([k,h])=>`<button type="button" data-accgrp="${k}" aria-pressed="${k===g}">${h}</button>`).join('')}</div>`:'';
@@ -4772,7 +4830,7 @@ function bindAccSet(box){
   box.querySelectorAll('.accr .rh').forEach(h=>{h.onclick=e=>{e.stopPropagation();e.preventDefault()};
     h.onpointerdown=e=>{if(e.button>0)return;const g=h.closest('.accg').querySelector('[data-accg]').dataset.accg;
       rowDrag(h,e,S.cats?l=>{const c=JSON.parse(JSON.stringify(state.settings.cats||{}));c.order={...c.order,[g]:l.map(r=>r.dataset.cated)};saveSettings({cats:c})}
-        :l=>{const ids=l.map(r=>r.querySelector('[data-acced]').dataset.acced);let k=0;saveSettings({accounts:{...state.settings.accounts,order:ALL_ACCS.map(w=>w.g===g?ids[k++]:w.id)}})})}});
+        :l=>{const ids=l.map(r=>r.querySelector('[data-acced]').dataset.acced);let k=0;saveSettings({accounts:{...state.settings.accounts,order:ALL_ACCS.map(w=>ids.includes(w.id)?ids[k++]:w.id)}})})}});
   /* the eye: the sum hidden or back at once, in place */
   box.querySelectorAll('[data-veil]').forEach(b=>b.onclick=async()=>{fresh();const id=b.dataset.veil, on=!veiled(id), a=JSON.parse(JSON.stringify(state.settings.accounts||{}));
     a.veil=(a.veil||[]).filter(x=>x!==id);if(on)a.veil.push(id);if(!a.veil.length)delete a.veil;
@@ -4783,7 +4841,7 @@ function bindAccSet(box){
   if(!E) return;
   box.querySelectorAll('[data-accback]').forEach(b=>b.onclick=()=>{fresh();state.accEd=null;accDraw()});
   if(S.cats) return bindCatEd(E);
-  const w=E.id?ALL_ACCS.find(x=>x.id===E.id):null, base=w&&BASE_ACCS.find(b=>b.id===w.id), f=$('aeForm'), er=$('aeErr');
+  const w=E.id?ALL_ACCS.find(x=>x.id===E.id):null, base=w&&accountBase(w.id), f=$('aeForm'), er=$('aeErr');
   if(!f) return;
   const say=t=>{er.textContent=t;er.hidden=!t;$('aeName').setAttribute('aria-invalid',!!t)};
   f.querySelectorAll('[data-bank]').forEach(b=>b.onclick=async()=>{
@@ -4829,7 +4887,7 @@ function bindAccSet(box){
       /* it starts at 0 ₽ (reset: the first sum typed just becomes the balance): without one, money moved to it left «Всего денег» and the zakat (audit 23.12.2026) */
       done(a,`Счёт «${nm}» добавлен`,{wallets:{...state.settings.wallets,[id]:{amount:0,at:Date.now(),day:iso(new Date()),reset:1}}});return}
     if(w.custom) a.custom=(a.custom||[]).map(c=>c.id===w.id?{...c,name:nm,g:E.g||c.g,color:E.color||c.color}:c);
-    else{a.names={...a.names};if(nm&&nm!==base.name)a.names[w.id]=nm;else delete a.names[w.id];if(E.color)a.colors={...a.colors,[w.id]:E.color}}
+    else{a.names={...a.names};if(newSet()&&PROFILE_ACCOUNTS[w.id])a.names[w.id]=shown;else if(nm&&nm!==base.name)a.names[w.id]=nm;else delete a.names[w.id];if(E.color)a.colors={...a.colors,[w.id]:E.color}}
     if('ic' in E){a.icons={...a.icons};if(E.ic)a.icons[w.id]=E.ic;else delete a.icons[w.id]}
     done(a,`Счёт «${shown}» сохранён`)};
   /* hidden only when there is no money on it: else it would leave «Всего денег» unseen */
@@ -4847,7 +4905,9 @@ function bindAccSet(box){
 }
 function xferForm(){
   /* an account not in the lists (hidden) is not offered: another one stands in its place, not the same on both sides */
-  const x=state.xfer, ok=id=>WALLETS.some(w=>w.id===id), but=id=>WALLETS.find(w=>w.id!==id)?.id||'';
+  const x=state.xfer;
+  if(!newSet()&&x.from===undefined)Object.assign(x,{from:'tbank',to:'broker'});
+  const ok=id=>WALLETS.some(w=>w.id===id), but=id=>WALLETS.find(w=>w.id!==id)?.id||'';
   if(!ok(x.from))x.from=but(x.to);if(!ok(x.to))x.to=but(x.from);
   const opt=sel=>WALLETS.map(w=>`<option value="${w.id}" ${sel===w.id?'selected':''}>${w.name}</option>`).join('');
   return `<form class="xfer" id="xForm" novalidate><div class="dp-head"><div class="dp-t"><b id="xT" tabindex="-1">Перевод между счетами</b></div><button type="button" class="dp-x" data-xclose aria-label="Закрыть">✕</button></div>
@@ -5313,7 +5373,7 @@ function renderZakat(){
   /* not counted yet (no price, no balances): its years can still be looked at */
   if((setup||!M)&&state.zView==='hist'&&histHtml) html='<div class="zk">'+histHtml;
   const zv=(state.zView==='hist'&&histHtml)||(state.zView==='why'&&!setup&&M)||(state.zView==='how'&&how)?state.zView:null;
-  if(!zv) html+=`<div class="zhint zfine"><b>Расчёт ориентировочный</b><span>Шафиитский мазхаб, нисаб по ${metal==='gold'?'золоту (Муфтият Чеченской Республики считает по серебру)':'серебру, как у Муфтията Чеченской Республики'}.</span><span>По спорным вопросам уточните у имама.</span></div>`;
+  if(!zv) html+=`<div class="zhint zfine"><b>Расчёт ориентировочный</b><span>Шафиитский мазхаб, нисаб по ${metal==='gold'?'золоту':'серебру'}.</span><span>По спорным вопросам уточните у имама.</span></div>`;
   html+='</div>';
   $('zakatSheetT').textContent=zv==='how'?'Как посчитано':zv==='why'?'Почему столько':zv==='hist'?'История по годам':'Закят';
   $('zBack').hidden=!zv;
@@ -5372,7 +5432,7 @@ function zWaitHtml(z,metal,price,M){
 function zForm(z){
   const metal=zMetal(z), bNow=walletValue('broker');
   return `<div class="wmodal" role="dialog" aria-modal="true" aria-labelledby="zFormT"><div class="sheet-bg" data-zclose></div><form class="wallet-edit zform" id="zForm" novalidate><div class="dp-head"><div class="dp-t"><b id="zFormT" tabindex="-1">Настройки закята</b></div><button type="button" class="dp-x" data-zclose aria-label="Закрыть">✕</button></div>
-    <label>Нисаб считать по (Муфтият Чеченской Республики — по серебру)<select id="zMetal"><option value="silver" ${metal==='silver'?'selected':''}>серебру — 595 г</option><option value="gold" ${metal==='gold'?'selected':''}>золоту — 85 г</option></select></label>
+    <label>Нисаб (порог для расчёта) по<select id="zMetal"><option value="silver" ${metal==='silver'?'selected':''}>серебру — 595 г</option><option value="gold" ${metal==='gold'?'selected':''}>золоту — 85 г</option></select></label>
     <label><span id="zPriceL">Цена грамма ${METAL[metal]}, ₽</span><input id="zPrice" class="num" inputmode="decimal" placeholder="Например, 215" value="${+z.price>0?esc(String(+z.price).replace('.',',')):''}"></label>
     <div class="zhint"><span>Нисаб: <b id="zNis">${z.price?money(zNisab(z)):'—'}</b></span></div>
     <label>Когда ваши деньги дошли до нисаба<input id="zStart" type="date" min="1900-01-01" max="${iso(now)}" value="${isoOk(z.start)?z.start:''}"></label>
@@ -5828,7 +5888,14 @@ const evCan=(sc,cat)=>sc!=='trip'&&cat!=='broker'&&cat!=='invest';
 const evName=r=>{const t=String(r.label||r.note||catOf(r.cat).name);return t.charAt(0).toUpperCase()+t.slice(1)};
 const evShort=r=>{const t=evName(r);return t.length>28?t.slice(0,27).trimEnd()+'…':t};
 const evWhen=s=>s===iso(now)?'сегодня':relDay(s);
-const evDue=()=>evList().filter(r=>r.next<=iso(now)).sort((a,b)=>a.next<b.next?-1:a.next>b.next?1:0);
+/* Keep the rule and its date. A separately retained zakat tile is not permission to send reminders. */
+function evEnabled(r,s=state.settings){
+  const c=catOf(r.cat);
+  if(c.id==='zakat')return s.showZakat!==false;
+  if(c.id==='broker'||c.id==='dividends')return s.showBroker!==false;
+  return s.showTrips!==false||!isTrip(r);
+}
+const evDue=()=>evList().filter(r=>r.next<=iso(now)&&evEnabled(r)).sort((a,b)=>a.next<b.next?-1:a.next>b.next?1:0);
 const evAcc=r=>ALL_ACCS.some(w=>w.id===r.acc)?r.acc:'';
 const evRec=(r,amount=+r.amount)=>({type:r.type,amount,cat:r.cat,date:r.next,note:r.note||'',created:Date.now(),acc:evAcc(r),...(r.label?{label:r.label}:{}),ev:r.id});
 const evPut=(o,id,p)=>o.patchSettings({every:evList(o.settings()).map(x=>x.id===id?{...x,...p}:x)});
@@ -5846,7 +5913,7 @@ function evBind(){
 async function evWrite(r,amount){
   const rec=evRec(r,amount), id=await store.batch(o=>{const x=evList(o.settings()).find(x=>x.id===r.id);
     /* written down or let go of in another open copy meanwhile: not twice */
-    if(!x||x.next!==r.next) return null;
+    if(!x||x.next!==r.next||!evEnabled(x,o.settings())) return null;
     evPut(o,r.id,{amount,next:evStep(r.next,r.day)});return o.add(rec)});
   if(!id){render();return}
   const away=r.next.slice(0,7)!==iso(now).slice(0,7);
@@ -6586,7 +6653,7 @@ const debtAsk=id=>{const d=state.debts.find(x=>x.id===id), r=d?debtRecs(d):[], s
 /* money comes back to the account it was lent from, and is paid back from the one the borrowed money went to — unless picked otherwise */
 /* only an account the list offers: a hidden one (picked earlier, or «Подушка» / «Т-Банк» by default) was not shown, yet the money went to it (audit 23.12.2026) */
 const accShown=(...ids)=>ids.find(a=>a&&ACCS.some(([v])=>v===a))||ACCS[0]?.[0]||ids[ids.length-1];
-const accOf=(d,def,pick)=>accShown(pick,loanRec(d)?.acc,def);
+const accOf=(d,def,pick)=>accShown(pick,loanRec(d)?.acc,debtAccount(def));
 const retAccOf=d=>accOf(d,'cash',state.retAcc[d.id]), payAccOf=d=>accOf(d,'tbank',(state.payAcc||{})[d.id]);
 const accSel=(attr,id,sel,lbl)=>`<label class="dacc"><span>${lbl}</span><select ${attr}="${esc(id)}">${ACCS.map(([v,n])=>`<option value="${v}" ${sel===v?'selected':''}>${n}</option>`).join('')}</select></label>`;
 /* «Закрытые» stays as it was left; it opens by itself for the debt being changed */
@@ -6934,6 +7001,7 @@ $('oweForm').onsubmit=async e=>{
   if(!(amount>0)){err.textContent=$('oAmount').value.trim()&&isNaN(amount)?NUM_ERR+'.':'Введите сумму больше нуля.';err.hidden=false;fieldErr($('oAmount'),err);$('oAmount').focus({preventScroll:true});return}
   if(amount>MAX_ENTRY){err.textContent=BIG_ERR();err.hidden=false;fieldErr($('oAmount'),err);$('oAmount').focus({preventScroll:true});return}
   if($('oDate').value>iso(now)||early($('oDate').value)){err.textContent=early($('oDate').value)?EARLY_ERR:FUTURE_ERR;err.hidden=false;$('oDate').focus({preventScroll:true});return}
+  if($('oAcc').selectedIndex<0){err.textContent='Выберите счёт или укажите, что деньги уже учтены.';err.hidden=false;$('oAcc').focus({preventScroll:true});return}
   {const w=dueBad($('oDue').value,$('oDate').value||iso(now)), er=$('oweErr');if(w){er.textContent=w;er.hidden=false;fieldErr($('oDue'),er);$('oDue').focus({preventScroll:true});return}}
   err.hidden=true;
   try{
@@ -6943,7 +7011,7 @@ $('oweForm').onsubmit=async e=>{
     /* «Отменить» in the message: the debt and its record go in one write, as with a partner's debt */
     let did,rid;await store.batch(o=>{did=o.addDebt({name,amount:amt,returned:0,date,note:$('oNote').value.trim(),...($('oDue').value?{due:$('oDue').value}:{}),mine:true,created:rec.created});if(acc)rid=o.add({...rec,debt:did})});
     /* the next debt starts from today and the usual account again */
-    $('oName').value='';$('oAmount').value='';$('oNote').value='';$('oDue').value='';dueSync($('oDue'));$('oDate').value=iso(now);$('oAcc').value='tbank';closeOweAddModal();toast(`Взято в долг: ${name} — ${money(amt)}`+(acc?' '+toAcc(acc)+heldNote(rec):''),()=>store.batch(o=>o.removeDebt(did,rid?[rid]:[])));
+    $('oName').value='';$('oAmount').value='';$('oNote').value='';$('oDue').value='';dueSync($('oDue'));$('oDate').value=iso(now);$('oAcc').value=accShown(debtAccount('tbank'),'');closeOweAddModal();toast(`Взято в долг: ${name} — ${money(amt)}`+(acc?' '+toAcc(acc)+heldNote(rec):''),()=>store.batch(o=>o.removeDebt(did,rid?[rid]:[])));
   }catch(x){err.textContent=saveErr(x);err.hidden=false}
 };
 $('dDate').value=iso(now);$('dDate').max=iso(now);
@@ -6979,6 +7047,7 @@ $('debtForm').onsubmit=async e=>{
   if(!(amount>0)){err.textContent=$('dAmount').value.trim()&&isNaN(amount)?NUM_ERR+'.':'Введите сумму больше нуля.';err.hidden=false;fieldErr($('dAmount'),err);$('dAmount').focus({preventScroll:true});return}
   if(amount>MAX_ENTRY){err.textContent=BIG_ERR();err.hidden=false;fieldErr($('dAmount'),err);$('dAmount').focus({preventScroll:true});return}
   if($('dDate').value>iso(now)||early($('dDate').value)){err.textContent=early($('dDate').value)?EARLY_ERR:FUTURE_ERR;err.hidden=false;$('dDate').focus({preventScroll:true});return}
+  if($('dAcc').selectedIndex<0){err.textContent='Выберите счёт или укажите, что деньги уже учтены.';err.hidden=false;$('dAcc').focus({preventScroll:true});return}
   {const w=dueBad($('dDue').value,$('dDate').value||iso(now)), er=$('debtErr');if(w){er.textContent=w;er.hidden=false;fieldErr($('dDue'),er);$('dDue').focus({preventScroll:true});return}}
   const amt=r2(amount), date=$('dDate').value||iso(now), acc=$('dAcc').value, btn=$('debtForm').querySelector('.submit');
   const rec={type:'debt',dir:'out',amount:amt,acc,date,label:'Дал в долг: '+name,created:Date.now()};
@@ -6988,7 +7057,7 @@ $('debtForm').onsubmit=async e=>{
   try{
     let did,rid;await store.batch(o=>{did=o.addDebt({name,amount:amt,returned:0,date,note:$('dNote').value.trim(),...($('dDue').value?{due:$('dDue').value}:{}),created:rec.created});if(acc)rid=o.add({...rec,debt:did})});
     overOff($('debtForm'),btn);
-    $('dName').value='';$('dAmount').value='';$('dNote').value='';$('dDue').value='';dueSync($('dDue'));$('dDate').value=iso(now);$('dAcc').value='cash';closeDebtAddModal();toast(`Дано в долг: ${name} — ${money(amt)}`+(acc?' '+fromAcc(acc)+heldNote(rec):''),()=>store.batch(o=>o.removeDebt(did,rid?[rid]:[])));
+    $('dName').value='';$('dAmount').value='';$('dNote').value='';$('dDue').value='';dueSync($('dDue'));$('dDate').value=iso(now);$('dAcc').value=accShown(debtAccount('cash'),'');closeDebtAddModal();toast(`Дано в долг: ${name} — ${money(amt)}`+(acc?' '+fromAcc(acc)+heldNote(rec):''),()=>store.batch(o=>o.removeDebt(did,rid?[rid]:[])));
   }catch(x){err.textContent=saveErr(x);err.hidden=false}
 };
 overWatch($('debtForm'),$('debtForm').querySelector('.submit'),$('debtErr'));futWatch($('debtForm'),$('dDate'),$('debtErr'));futWatch($('oweForm'),$('oDate'),$('oweErr'));dueWatch($('dDue'),$('debtErr'));dueWatch($('oDue'),$('oweErr'));
@@ -7070,7 +7139,7 @@ $('amount').addEventListener('input',()=>{const er=$('formErr');if(!(er.textCont
    keyboard before), another field with its form or label when that fits.
    A text field (a name, a comment, «Другое») gets the same panel with letters (owner, 12.11.2026 — design-lab/keyboard-text.html, «А»):
    the iPhone's Russian and English rows, «123» for figures and signs. A letter is set when the finger is lifted (held on «е» / «ь» it is
-   «ё» / «ъ»); ⌫ held down goes on wiping; every field starts with a capital, a name each word («Такси», «Али Ахмедов»). «Готово» is
+   «ё» / «ъ»); ⌫ held down goes on wiping; every field starts with a capital, a name each word («Такси», «Анна Петрова»). «Готово» is
    the field's Enter — a window that takes it goes on — else it puts the keys down. No autocorrect, dictation or emoji: the owner chose so */
 const PAD=matchMedia('(hover:none) and (pointer:coarse)').matches;
 (()=>{if(!PAD)return;
@@ -7663,7 +7732,7 @@ const viewGone=()=>{clearTimeout(viewTimer);const o=viewOut;viewOut=null;if(!o)r
 /* a tab's button: the tab opens where it was left; pressed again on the open tab, the page rolls up to its top (at the top already — the tab is opened anew, as before) */
 const tabTap=t=>{const sc=$('scroller');if(t===state.tab&&sc.scrollTop>1){held=0;sc.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return}setTab(t,true)};
 function setTab(t,keep){const sc=$('scroller'),from=state.tab,ov=from!==t?$(TABS.find(x=>x[0]===from)?.[2]):null,r0=ov&&ov.getBoundingClientRect();tabY[from]=state.find!==null&&from==='history'?findY:sc.scrollTop;viewGone();if(t!==state.tab&&$('toast').querySelector('[data-u]'))toastOff();if(!$('sheet').hidden)closeSheet();if(!$('zakatSheet').hidden)closeZakat();if(!$('yearSheet').hidden)closeYear();if(t==='ledger'){state.y=now.getFullYear();state.m=now.getMonth()}if(t!==state.tab)state.tripI=null;findOff();state.tab=t;state.editing=null;state.editItem=null;state.accSet=null;state.accEd=null;toTop=true;
-  $('debtAddModal').hidden=true;$('oweAddModal').hidden=true;if(!$('bkModal').hidden){$('bkModal').hidden=true;wipeReset();restoreReset();prevReset();updReset(true);bfReset()}
+  $('debtAddModal').hidden=true;$('oweAddModal').hidden=true;if(!$('bkModal').hidden){closeRate();$('bkModal').hidden=true;wipeReset();restoreReset();prevReset();updReset(true);bfReset()}
   /* the transfer and the check of a sum are windows of «Деньги» (oPay opens the transfer and then goes there) */
   if(t!=='money'){state.xferOpen=false;state.recon=null}
   render();
@@ -7777,6 +7846,9 @@ const FILE_ERR='Не получилось сохранить файл. Попр�
 const memPct=()=>Math.round((store?.size||0)/2.5e6*100);
 /* where the records live (seen without opening anything), the CSV button with its month, and a reminder on «Учёт»
    when 10+ records have had no backup for a week. */
+const storageScope=()=>navigator.standalone||matchMedia('(display-mode: standalone)').matches
+  ?'Записи хранятся в приложении на этом устройстве.'
+  :'Записи хранятся в этом профиле браузера. На общем устройстве используйте личный профиль.';
 function renderDataBox(){
   /* «Октябрь», «2026 год»: the month on screen and its year; the screen reader hears the whole of it */
   {const m=monthLbl();$('exportBtn').textContent=m.charAt(0).toUpperCase()+m.slice(1).split(' ')[0];$('exportBtn').setAttribute('aria-label','Скачать таблицу за '+m);
@@ -7789,7 +7861,7 @@ function renderDataBox(){
   $('bkLast').innerHTML=backupDay?`<span>Копия</span><time datetime="${backupDay}">${esc(backupDate.format(isoToDate(backupDay)))}</time>`:'копии нет';
   $('bkLast').className=!lb||Date.now()-lb>7*864e5?'old':'';
   const mp=memPct();
-  $('storeNote').innerHTML=`<span>Записи хранятся только на этом телефоне.</span><span>${lb?'Последняя копия: '+esc(dayText(iso(new Date(lb)))):'Сохранение копии не подтверждено'}</span><span>Память для записей занята ${mp<1?'меньше чем на 1':'на '+mp} %</span>`;
+  $('storeNote').innerHTML=`<span>${storageScope()}</span><span>${lb?'Последняя копия: '+esc(dayText(iso(new Date(lb)))):'Сохранение копии не подтверждено'}</span><span>Память для записей занята ${mp<1?'меньше чем на 1':'на '+mp} %</span>`;
   return (mp>=60?`<div class="alert"><span>Память для записей занята на ${mp} % — когда она кончится, новые записи не сохранятся</span><button class="primary" id="memGo">Скачать копию</button></div>`:'')
     +(state.items.length>=10&&!(Date.now()-lb<7*864e5)?`<div class="alert"><span>${lb?'Обновите резервную копию':'Создайте резервную копию'}</span><button class="primary" id="bkGo">Скачать</button></div>`:'');
 }
@@ -7819,15 +7891,56 @@ const wipeReset=()=>{const b=$('wipeBtn');clearTimeout(wipeT);delete b.dataset.a
 $('wipeBk').onclick=()=>{if(Date.now()-$('wipeBtn').dataset.armed<600)return;wipeReset();$('backupBtn').onclick()};
 $('brokenDlBtn').onclick=brokenDl;
 /* a closed window drops both questions: «Очистить всё» and a picked copy waiting for its second tap */
-const closeBk=()=>{const m=$('bkModal');modalOut(m,()=>{m.hidden=true;wipeReset();restoreReset();prevReset();updReset(true);tabReset();bfReset();dlgSync()})};
+const closeBk=()=>{closeRate();const m=$('bkModal');modalOut(m,()=>{m.hidden=true;wipeReset();restoreReset();prevReset();updReset(true);tabReset();bfReset();dlgSync()})};
 $('bkOpen').onclick=()=>{const t=$('taInput');delete t.dataset.v;t.value=t.defaultValue=tripAllowIn();$('taErr').hidden=true;guardDraw();$('bkModal').hidden=false;dlgSync()};
-/* turned on again: the % counts from now — what came in while it was off doesn't become a «долг себе» (owner, 09.12.2026) */
-$('swBroker').onclick=async()=>{const s=state.settings, on=s.showBroker===false, prev={showBroker:s.showBroker,brokerOwed:s.brokerOwed}, a=s.accounts;
+/* A pause is a 0% interval in the existing rate history. Keep brokerPct as the
+   chosen rate, and leave the reconciliation and its edit boundary untouched. */
+function brokerSwitchPatch(s,on,from){
+  const pct=brokerPctOf(), hist=s.brokerPctHist;
+  if(!on)return {brokerPct:pct,brokerPctHist:[...(hist?.length?hist:[{from:0,pct}]),{from,pct:0}]};
+  if(hist?.length&&pct===0){
+    const resume=+s.brokerPct||0;
+    return resume?{brokerPctHist:[...hist,{from,pct:resume}]}:{};
+  }
+  /* First activation or an old backup already off without a pause date.
+     Keep the saved amount. Income before activation must not be charged. */
+  return {brokerOwed:{amount:s.brokerOwed?.amount??0,at:from,since:from},
+    ...(!hist?.length&&!s.brokerOwed?{brokerPctHist:[{from:0,pct:0},{from,pct}]}:{})};
+}
+const parseRate=s=>/^\d+(?:[.,]\d{1,2})?$/.test(s.trim())?parseNum(s):NaN;
+const RATE_HINT='Введите процент больше 0 и не больше 100.';
+function needsRate(){const s=state.settings;return newSet()&&s.showBroker===false&&s.brokerPct==null&&!s.brokerPctHist?.length&&!s.brokerOwed};
+function closeRate(){
+  const f=$('rateForm');if(f.hidden)return;
+  f.hidden=true;f.reset();$('rateErr').hidden=true;$('rateInput').removeAttribute('aria-invalid');
+}
+$('rateCancel').onclick=()=>{closeRate();$('swBroker').focus()};
+$('swBroker').onclick=()=>{
+  if(!needsRate())return switchBroker();
+  if(!$('rateForm').hidden)return closeRate();
+  $('rateForm').hidden=false;$('rateInput').focus();
+};
+$('rateInput').oninput=()=>{$('rateErr').hidden=true;$('rateInput').removeAttribute('aria-invalid')};
+$('rateForm').onsubmit=async e=>{
+  e.preventDefault();if(!needsRate()||$('rateForm').hidden)return;
+  const v=parseRate($('rateInput').value);
+  if(!(v>0&&v<=100)){
+    const err=$('rateErr');err.textContent=RATE_HINT;err.hidden=false;
+    $('rateInput').setAttribute('aria-invalid','true');$('rateInput').focus();return;
+  }
+  await switchBroker(v);
+  if($('rateForm').hidden)$('swBroker').focus({preventScroll:true});
+};
+async function switchBroker(rate){
+  const s=state.settings, on=s.showBroker===false, a=s.accounts, at=Date.now();
+  const patch=brokerSwitchPatch(s,on,at), prev={showBroker:s.showBroker};
+  if(rate!==undefined)Object.assign(patch,{brokerPct:rate,brokerPctHist:[{from:0,pct:0},{from:at,pct:rate}]});
+  for(const key of Object.keys(patch))prev[key]=s[key];
   /* its account goes with it when there is no money on it (with money it stays: «Всего денег» counts it), and comes back with it */
   const hid=accHidden('broker'), v=accMoney('broker'), go=on?hid:!hid&&v===null;
   const acc=go?{accounts:{...a,hidden:on?a.hidden.filter(x=>x!=='broker'):[...(a?.hidden||[]),'broker']}}:{};if(go)prev.accounts=a;
-  if(await saveSettings(on?{showBroker:true,...acc,brokerOwed:(t=>({amount:0,at:t,since:t}))(Date.now())}:{showBroker:false,...acc}))
-    toast(on?'«Откладывать %» включено — считается с сегодняшнего дня':'«Откладывать %» выключено'+(v!==null?`. «${WNAME.broker}» остаётся: на нём ${money(v)}`:''),()=>saveSettings(prev))};
+  if(await saveSettings({showBroker:on,...acc,...patch}))
+    toast(on?'«Откладывать %» включено — процент с новых доходов':'«Откладывать %» выключено'+(v!==null?`. «${WNAME.broker}» остаётся: на нём ${money(v)}`:''),()=>saveSettings(prev))}
 /* off even with a sum unpaid: the person's choice (owner, 09.12.2026); on again — the years missed are counted at once */
 $('swZakat').onclick=async()=>{const s=state.settings, on=s.showZakat===false, prev={showZakat:s.showZakat};
   if(await saveSettings({showZakat:on})) toast(on?'Закят включён':'Закят выключен — напоминаний не будет',()=>saveSettings(prev))};
@@ -7850,7 +7963,7 @@ function passAsk(d){
   pwClose(null);
   const x=$('pwIn'), er=$('pwErr'), go=$('pwGo'), no=t=>{er.textContent=t;er.hidden=false;fieldErr(x,er);x.focus({preventScroll:true})};
   $('pwT').textContent=d?'Копия с паролем':'Пароль на копию';go.textContent=d?'Открыть':'Включить';x.value='';er.hidden=true;go.disabled=false;
-  $('pwNote').innerHTML=d?'Введите пароль, с которым её сохранили.':'Без пароля файл копии никто не прочитает.<b>Забудете пароль — копию не откроет никто, даже вы. Запишите его.</b>';
+  $('pwNote').innerHTML=d?'Введите пароль, с которым её сохранили.':'Пароль защищает новые файлы резервных копий. Таблицы CSV сохраняются без пароля.<b>Сохраните пароль отдельно. Он понадобится для восстановления.</b>';
   x.placeholder=d?'Пароль':'Не короче 8 знаков';
   $('pwModal').hidden=false;dlgSync();x.focus({preventScroll:true});
   x.oninput=()=>{er.hidden=true};
@@ -7884,8 +7997,8 @@ $('wipeBtn').onclick=async()=>{
   wipeReset();b.disabled=true;b.textContent='Очищаю…';
   const st=state.settings, keep={};
   for(const k of Object.keys(st)) if(/^seed|^limitSet$|^limitDefault$|^brokerPctHist$|^brokerSkip$|^show[A-Z]|^tripAllow$|^tripLeft$/.test(k)) keep[k]=st[k];
-  /* set up by the first run: the steps come again, as on a new phone (else the app's first owner's tiles would show) */
-  const next=st.cats?.set?{budget:DEFAULT_LIMIT,limitSet:true,limitDefault:true}:{...keep,budget:st.budget===undefined?DEFAULT_LIMIT:st.budget,limitSet:true,...(st.budget===undefined?{limitDefault:true}:{}),brokerPct:st.brokerPct||10};
+  /* set up by the first run: the steps come again, as on a new phone (else legacy tiles would show) */
+  const next=st.cats?.set?{budget:0,limitSet:true,limitDefault:true,showBroker:false,showTrips:false,showZakat:false}:{...keep,budget:st.budget===undefined?LEGACY_LIMIT:st.budget,limitSet:true,...(st.budget===undefined?{limitDefault:true}:{}),brokerPct:st.brokerPct??10};
   /* «Откладывать %» stays off — its account, empty now, stays away with it */
   if(next.showBroker===false) next.accounts={hidden:['broker']};
   state.editing=null;state.recon=null;state.xferOpen=false;
@@ -8114,7 +8227,7 @@ $('restoreFile').onchange=async e=>{
   const st=state.settings;
   /* his own limit and broker % are his too («Очистить всё» keeps them): lost only if the copy has others — null: none of his own.
      The limit is compared as it works (renderBudget): data older than limitDefault keep the default 30 000 without the mark */
-  const lim=s=>s.budget===undefined?DEFAULT_LIMIT:+s.budget||0, pct=s=>Array.isArray(s.brokerPctHist)&&s.brokerPctHist.length?s.brokerPctHist:+s.brokerPct&&+s.brokerPct!==10?+s.brokerPct:null,
+  const lim=s=>s.budget===undefined?LEGACY_LIMIT:+s.budget||0, pct=s=>Array.isArray(s.brokerPctHist)&&s.brokerPctHist.length?s.brokerPctHist:+s.brokerPct&&+s.brokerPct!==10?+s.brokerPct:null,
     own=f=>f(st)!=null&&JSON.stringify(f(st))!==JSON.stringify(f(d.settings)),
     /* his accounts and categories are lost with them too — one with nothing set is none */
     filled=o=>o&&Object.values(o).some(v=>v&&(typeof v!=='object'||Object.keys(v).length))?o:null;
@@ -8181,7 +8294,8 @@ else if(state.tab!=='ledger'&&Number.isInteger(view0.y)&&Number.isInteger(view0.
   Object.assign(state,{y:view0.y,m:view0.m,scopeFilter:view0.sf||'',accFilter:view0.af||null,statView:view0.sv,cmpA:view0.a,cmpB:view0.b});
 /* the starting set of a new person: built-in tiles under plain names, and tiles added the way his own are (settings.cats.added). Nothing is ticked: the person picks */
 const NEW_CATS=[
-  {id:'grocery',g:'daily',name:'Продукты',ic:'🛒'},{id:'lunch',g:'daily',name:'Кафе и доставка',ic:'🍽️'},{id:'ufast',g:'daily',name:'Фастфуд',ic:'🍔'},{id:'snack',g:'daily',name:'Сушняк',ic:'🥤'},
+  {id:'bus',g:'daily',name:'Транспорт',ic:'🚌'},
+  {id:'grocery',g:'daily',name:'Продукты',ic:'🛒'},{id:'lunch',g:'daily',name:'Кафе и доставка',ic:'🍽️'},{id:'ufast',g:'daily',name:'Фастфуд',ic:'🍔'},{id:'snack',g:'daily',name:'Напитки',ic:'🥤'},
   {id:'taxi',g:'daily',name:'Такси',ic:'🚕'},{id:'fuel',g:'daily',name:'Машина',ic:'🚗'},{id:'subs',g:'daily',name:'Связь и подписки',ic:'📱'},{id:'wb',g:'daily',name:'Маркетплейсы',ic:'🛍️'},
   {id:'clothing',g:'daily',name:'Одежда',ic:'👕'},{id:'uhouse',g:'daily',name:'Для дома',ic:'🧺'},{id:'health',g:'daily',name:'Здоровье и уход',ic:'💊'},{id:'usport',g:'daily',name:'Спорт',ic:'🏋️'},
   {id:'leisure',g:'daily',name:'Развлечения',ic:'🎉'},{id:'ugifts',g:'daily',name:'Подарки',ic:'🎂'},{id:'upets',g:'daily',name:'Питомцы',ic:'🐱'},{id:'fine',g:'daily',name:'Штрафы',ic:'🚨'},
@@ -8193,10 +8307,10 @@ const newCol=id=>CAT0[id]&&!CAT[id]?.own?CAT[id].c:'p'+(NEW_ADD.indexOf(id)%9+1)
 function newCats(on,save){
   const base=NEW_CATS.filter(c=>c.id[0]!=='u'), inc=[{id:'ubenefit',name:'Пособия',g:'in',ic:'🧾'},{id:'usold',name:'Продажа вещей',g:'in',ic:'🏷️'}];
   return {set:1,keep:on.has('zakat')?['zakat']:[],added:NEW_ADD.map(id=>[...NEW_CATS,...inc].find(c=>c.id===id)).map(c=>({id:c.id,name:c.name,g:c.g,ic:c.ic})),
-    names:{...Object.fromEntries(base.map(c=>[c.id,c.name])),bus:'Транспорт',bonus:'Премия',...(save?{invest:save}:{})},
+    names:{...Object.fromEntries(base.map(c=>[c.id,c.name])),bonus:'Премия',invest:save||'Накопления'},
     icons:Object.fromEntries(base.map(c=>[c.id,c.ic])),groups:{sep:'Отдельные платежи',in:'Доходы'},
-    hidden:[...NEW_CATS.filter(c=>!on.has(c.id)&&c.id!=='zakat').map(c=>c.id),'bus','interest'],
-    order:{daily:[...NEW_CATS.filter(c=>c.g==='daily').map(c=>c.id),'bus','other'],sep:[...NEW_CATS.filter(c=>c.g==='sep').map(c=>c.id),'invest','broker'],in:['salary','side','stipend','bonus','ubenefit','gift','interest','usold','dividends','in_other']}};
+    hidden:[...NEW_CATS.filter(c=>!on.has(c.id)&&c.id!=='zakat').map(c=>c.id),'interest'],
+    order:{daily:[...NEW_CATS.filter(c=>c.g==='daily').map(c=>c.id),'other'],sep:[...NEW_CATS.filter(c=>c.g==='sep').map(c=>c.id),'invest','broker'],in:['salary','side','stipend','bonus','ubenefit','gift','interest','usold','dividends','in_other']}};
 }
 /* First run (owner, 23.12.2026): six full-screen steps for somebody with nothing saved — what the app is, accounts, the month's limit,
    everyday spending, separate payments, the sections. Fresh: no records, no debts, nothing of the person's own in the settings, the limit
@@ -8217,17 +8331,17 @@ function firstRun(){
   box.innerHTML='<div class="fr-top"><button type="button" class="fr-back" aria-label="Назад">‹</button><div class="fr-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="fr-end"></span></div><div class="fr-body"></div><div class="fr-foot"><p class="err" role="alert" hidden></p><button type="button" class="submit"></button><button type="button" class="fr-alt"></button></div>';
   document.body.appendChild(box);frEl=box;document.querySelector('.app').inert=true;
   const q=s=>box.querySelector(s), body=q('.fr-body'), next=q('.submit'), alt=q('.fr-alt'), err=q('.err'), say=t=>{err.textContent=t;err.hidden=!t};
-  const F={step:0,acc:[{k:'cash',name:'Наличные',sum:''}],lim:'',sw:{broker:false,zakat:false,trip:false},pct:'10',cats:new Set()};
+  const F={step:0,acc:[{k:'cash',name:'Наличные',sum:''}],lim:'',sw:{broker:false,zakat:false,trip:false},pct:'',cats:new Set()};
   const COL=[ACC_COLORS[0],ACC_COLORS[2],ACC_COLORS[1],ACC_COLORS[5],ACC_COLORS[6],ACC_COLORS[4]];
   const val=s=>String(s).trim()?parseNum(s):0;
   const ex=(ic,c,t,v,k)=>`<div class="fr-exr"${c?` style="--c:var(--${c})"`:''}>${ic?`<span class="fr-ic">${ic}</span>`:''}<span>${t}</span><b class="${k||''}">${v}</b></div>`;
   const tiles=(g,h,sub,hint)=>{body.innerHTML=`<h1>${h}</h1><p class="fr-sub">${sub}</p><div class="fr-cats">${NEW_CATS.filter(c=>c.g===g).map(c=>`<button type="button" class="fr-cat" style="--c:var(--${newCol(c.id)})" aria-pressed="${F.cats.has(c.id)}" data-c="${c.id}"><i><span>${c.ic}</span></i>${esc(c.name).replace('Маркетп','Маркет&shy;п')}</button>`).join('')}</div><section class="panel fr-ex">${hint(val(F.lim))}</section>`;
-    body.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const k=b.dataset.c, on=!F.cats.has(k);on?F.cats.add(k):F.cats.delete(k);b.setAttribute('aria-pressed',on);say('');if(k==='zakat')F.sw.zakat=on});
+    body.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const k=b.dataset.c, on=!F.cats.has(k);on?F.cats.add(k):F.cats.delete(k);b.setAttribute('aria-pressed',on);say('');});
     next.disabled=false;next.textContent='Дальше';alt.textContent=''};
   const steps=[
     ()=>{const w=frWhere(), st=(p,t,n)=>`<div class="fr-step"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}${n?`<small>${n}</small>`:''}</span></div>`,
         PLUS='<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>', PHONE='<rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M11 18.5h2"/>';
-      body.innerHTML=`<div class="fr-hero${w?'':' mid'}"><img src="icon-tree-192.png" alt=""><h1>Мои расходы</h1><p class="fr-sub">Без регистрации. Записи хранятся только на этом ${w||matchMedia('(pointer:coarse)').matches?'телефоне':'компьютере'}.</p></div>`
+      body.innerHTML=`<div class="fr-hero${w?'':' mid'}"><img src="icon-tree-192.png" alt=""><h1>Мои расходы</h1><p class="fr-sub">Без регистрации. ${storageScope()}</p></div>`
       +(w==='ios'?`<section class="panel"><div class="fr-cap">Сначала — на экран «Домой»</div>
       ${st('<path d="M12 15V3.5M8 7l4-3.8L16 7M7 11H5.5v9.5h13V11H17"/>','Нажмите «Поделиться» в Safari','Не видно — кнопка в меню «•••»')}${st(PLUS,'Выберите «На экран „Домой“»')}${st(PHONE,'Откройте приложение с нового значка')}
       <p class="fr-note">Начинать лучше сразу там: записи из Safari на новый значок не переходят, и Safari может их удалить, если долго не заходить.</p></section>`
@@ -8237,7 +8351,7 @@ function firstRun(){
       next.textContent=w?'Начать без значка':'Начать';next.disabled=false;alt.textContent='У меня есть копия'},
     ()=>{
       const added=bank=>F.acc.some(a=>a.k==='card'&&(a.bank?.id===bank.id||sameBank(bank,a.name)));
-      const draw=()=>{let c=0;body.innerHTML=`<h1>Где у вас деньги?</h1><p class="fr-sub">Впишите, сколько там сейчас. Можно и потом.</p>
+      const draw=()=>{let c=0;body.innerHTML=`<h1>Какие счета добавить?</h1><p class="fr-sub">Остатки можно указать позже.</p>
       <section class="panel">${F.acc.map((a,n)=>{const card=a.k==='card', l=card?(a.name.trim()[0]||'').toUpperCase():'', col=card?(a.bank?.color||COL[c++%COL.length]):'';
         return `<div class="fr-acc"><span class="fr-ic${l?' let':''}"${l?` style="background:${col}"`:''}>${l?esc(l):{cash:'💵',card:'💳',save:'🪙'}[a.k]}</span><input class="nm" maxlength="24" autocomplete="off" spellcheck="false" data-n="${n}" value="${esc(a.name)}" placeholder="${card?'Банк':'Название'}" aria-label="Название счёта"><label class="fr-sum"><input class="num" inputmode="decimal" autocomplete="off" data-s="${n}" value="${esc(a.sum)}" placeholder="0" aria-label="Сколько сейчас"><span>₽</span></label><button type="button" class="fr-x" data-x="${n}" aria-label="Убрать счёт">✕</button></div>`}).join('')||'<p class="fr-note" style="border:0">Добавьте хотя бы один счёт.</p>'}</section>
       <div class="fr-add">${bankButtons(added)}<button type="button" data-add="card">Свой банк +</button>${F.acc.some(a=>a.k==='cash')?'':'<button type="button" data-add="cash">+ Наличные</button>'}${F.acc.some(a=>a.k==='save')?'':'<button type="button" data-add="save">+ Накопления</button>'}</div>`;
@@ -8272,18 +8386,18 @@ function firstRun(){
       <p class="fr-day" aria-live="polite"></p><div class="fr-q">${[10000,20000,30000,50000].map(v=>`<button type="button" data-v="${v}">${fmt0.format(v)}</button>`).join('')}</div>`;
       const i=body.querySelector('#frLim'), up=()=>{F.lim=i.value;say('');const v=val(i.value), ok=v>0;next.disabled=!ok;const d=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();body.querySelector('.fr-day').textContent=ok?`Это около ${money(Math.floor(v/d))} в день`:'';body.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===v))};
       i.oninput=up;body.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{i.value=fmt0.format(+b.dataset.v).replace(/\s/g,' ');up()});up();next.textContent='Дальше';alt.textContent='Без лимита'},
-    ()=>tiles('daily','Повседневные траты','Отметьте, на что обычно тратите. Свои категории можно добавить потом.',l=>l>500
-      ?`<h2>Эти траты входят в лимит</h2><p>Каждая покупка его уменьшает. Например:</p>${ex('🛒','p3','Купили продукты','−'+money(500))}${ex('','','Осталось из лимита',`<s>${fmt0.format(l)}</s>${money(l-500)}`,'ok')}`
+    ()=>tiles('daily','Повседневные траты','Отметьте, на что обычно тратите. Свои категории можно добавить потом.',l=>l>0
+      ?`<h2>Эти траты входят в лимит</h2><p>Каждая покупка его уменьшает. Например:</p>${ex('🛒','p3','Купили продукты','−'+money(Math.min(l,500)))}${ex('','','Осталось из лимита',`<s>${money(l)}</s>${money(Math.max(0,r2(l-500)))}`,'ok')}`
       :`<h2>Эти траты входят в лимит</h2><p>Сейчас вы его не задали. Зададите потом, и каждая такая покупка будет его уменьшать.</p>`),
     ()=>tiles('sep','Отдельные платежи','То, что бывает не каждый день: крупная покупка, жильё, помощь. Можно ничего не отмечать.',l=>l>0
       ?`<h2>Эти траты в лимит не входят</h2><p>Их видно отдельной строкой, а лимит остаётся на обычную жизнь. Например:</p>${ex('📦','p6','Купили телефон','−'+money(15000))}${ex('','','Осталось из лимита',money(l)+', как было','ok')}`
       :`<h2>Эти траты в лимит не входят</h2><p>Они всегда считаются отдельно от повседневных, чтобы было видно, сколько уходит на обычную жизнь.</p>`),
-    ()=>{const R=[['broker','Откладывать часть дохода','Подскажет, сколько отложить с каждого дохода'],['zakat','Закят','Посчитает срок и сумму'],['trip','Командировки','Деньги на поездку — отдельно от личных']];
+    ()=>{const R=[['broker','Откладывать на брокерский счёт','Выберите долю дохода'],['zakat','Расчёт закята','Срок и сумма по шафиитскому мазхабу'],['trip','Командировки','Деньги на поездку — отдельно от личных']];
       const draw=()=>{body.innerHTML=`<h1>Что ещё нужно?</h1><p class="fr-sub">Не нужно — оставьте выключенным, лишнего на экране не будет.</p>
-      <section class="panel">${R.map(([k,t,d])=>`<div class="fr-sw"><button type="button" class="pswitch" role="switch" aria-checked="${F.sw[k]}" data-k="${k}"><span>${t}</span><i aria-hidden="true"></i></button><p>${d}</p>${k==='broker'&&F.sw.broker?`<label class="fr-pct">Сколько <input class="num" inputmode="decimal" id="frPct" value="${esc(F.pct)}" aria-label="Процент с дохода"> % с дохода</label>`:''}</div>`).join('')}</section>
+      <section class="panel">${R.map(([k,t,d])=>`<div class="fr-sw"><button type="button" class="pswitch" role="switch" aria-checked="${F.sw[k]}" data-k="${k}"><span>${t}</span><i aria-hidden="true"></i></button><p>${d}</p>${k==='broker'&&F.sw.broker?`<label class="fr-pct">Сколько <input class="num" inputmode="decimal" id="frPct" aria-describedby="frPctErr" value="${esc(F.pct)}" aria-label="Процент с дохода"> % с дохода</label><div class="err" role="alert" id="frPctErr" hidden></div>`:''}</div>`).join('')}</section>
       <p class="fr-note">Включить можно и потом: «Деньги» → «Настройки».</p>`;
-      body.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{F.sw[b.dataset.k]=!F.sw[b.dataset.k];b.setAttribute('aria-checked',F.sw[b.dataset.k]);if(b.dataset.k==='broker')setTimeout(draw,200)});
-      const p=body.querySelector('#frPct');if(p)p.oninput=()=>{F.pct=p.value;say('')}};draw();next.disabled=false;next.textContent='Готово';alt.textContent=''}
+      body.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{F.sw[b.dataset.k]=!F.sw[b.dataset.k];b.setAttribute('aria-checked',F.sw[b.dataset.k]);if(b.dataset.k==='broker'){draw();q('[data-k=broker]').focus({preventScroll:true})}});
+      const p=body.querySelector('#frPct');if(p)p.oninput=()=>{F.pct=p.value;p.removeAttribute('aria-invalid');q('#frPctErr').hidden=true;say('')}};draw();next.disabled=false;next.textContent='Готово';alt.textContent=''}
   ];
   const go=(n,back)=>{F.step=n;say('');body.classList.remove('in','back');void body.offsetWidth;steps[n]();body.classList.add(back?'back':'in');body.scrollTop=0;q('.fr-back').disabled=!n;box.querySelectorAll('.fr-dots i').forEach((d,i)=>d.classList.toggle('on',i<=n))};
   q('.fr-back').onclick=()=>go(F.step-1,true);
@@ -8295,12 +8409,14 @@ function firstRun(){
       if(nm.some(n=>!n)){say('Впишите название банка или уберите строку');return}
       if(new Set(nm).size<nm.length){say('Два счёта с одинаковым названием');return}
       if(F.acc.some(a=>!(val(a.sum)>=0))){say('Проверьте сумму: только цифры');return}}
-    if(F.step===5&&F.sw.broker&&!(val(F.pct)>0&&val(F.pct)<=100)){say('Процент — от 1 до 100');return}
+    if(F.step===5&&F.sw.broker&&!(parseRate(F.pct)>0&&parseRate(F.pct)<=100)){const p=q('#frPct'), warning=q('#frPctErr');
+      warning.textContent=RATE_HINT;warning.hidden=false;p.setAttribute('aria-invalid','true');p.focus();
+      warning.scrollIntoView({block:'nearest'});return}
     if(F.step===3&&!NEW_CATS.some(c=>c.g==='daily'&&F.cats.has(c.id))){say('Отметьте хотя бы одну трату');return}
     if(F.step<5) return go(F.step+1);
     finish()};
   async function finish(){
-    const at=Date.now(), day=iso(new Date()), used=new Set(), names={}, custom=[], wallets={};let c=0;
+    const at=Date.now(), day=iso(new Date()), used=new Set(), names={...PROFILE_ACCOUNTS}, custom=[], wallets={};let c=0;
     F.acc.forEach((a,n)=>{const nm=accName(a.name);let id;if(a.k==='cash'){id='pocket';names.pocket=nm}else if(a.k==='save'){id='piggy';names.piggy=nm}
       else if(a.bank&&BASE_ACCS.some(b=>b.id===a.bank.id)){id=a.bank.id;if(nm!==a.bank.name)names[id]=nm}
       else{id='a'+at.toString(36)+String(n).padStart(2,'0');custom.push({id,name:nm,g:'card',color:a.bank?.color||COL[c++%COL.length]})}
@@ -8310,7 +8426,7 @@ function firstRun(){
     next.disabled=true;
     /* saved — the steps go by themselves (frSync); refused — they stay, and say why */
     const ok=await saveSettings({accounts:{names,custom,hidden:BASE_ACCS.map(b=>b.id).filter(id=>!used.has(id))},wallets,budget:lim,limitSet:true,limitDefault:false,
-      showBroker:F.sw.broker,showZakat:F.sw.zakat,showTrips:F.sw.trip,...(F.sw.broker?{brokerPct:val(F.pct),brokerPctHist:[{pct:val(F.pct),from:0}]}:{}),
+      showBroker:F.sw.broker,showZakat:F.sw.zakat,showTrips:F.sw.trip,...(F.sw.broker?{brokerPct:parseRate(F.pct),brokerPctHist:[{pct:parseRate(F.pct),from:0}]}:{}),
       cats:newCats(F.cats,names.piggy)},true);
     next.disabled=false;ok?toast('Готово. Впишите первую трату'):say(saveErr(saveSettings.err))}
   go(0);
