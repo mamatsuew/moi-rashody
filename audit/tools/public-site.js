@@ -10,7 +10,7 @@ const files = [
   "icon-tree-512.png",
   "icon-tree-maskable-512.png",
   "splash-1320x2868-black.png",
-  "splash-1320x2868-day.png",
+  "splash-1320x2868-dark.png",
   "fonts/GolosText-cyrillic-q5uCsoe9Lv.woff2",
   "fonts/GolosText-latin-q5uCsoe9Lv.woff2",
   "fonts/GolosText-rub400-2626f3c1.woff2",
