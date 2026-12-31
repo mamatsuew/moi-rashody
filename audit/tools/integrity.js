@@ -23,14 +23,52 @@ module.exports = {
     if(state.items.length!==1||!store.prevInfo()||JSON.stringify(store.prevInfo())!==info)return false;
     await store.prevBack();return state.items.length===old;
   },
-  async 'напоминание о копии снимается только после подтверждения'() {
+  async 'скачивание автоматически снимает напоминание на семь дней'() {
     await store.patchSettings({lastBackup:0});
-    HTMLAnchorElement.prototype.click=()=>{};
+    if(!$('bkGo'))return false;
+    let downloaded=false;
+    HTMLAnchorElement.prototype.click=function(){downloaded=this.download.endsWith('.json')};
+    await $('bkGo').onclick();
+    const at=state.settings.lastBackup;
+    if(!downloaded||!at||$('bkGo')||$('toast').querySelector('button')||
+        JSON.parse(localStorage['expenses-v1']).settings.lastBackup!==at)return false;
+    const now=Date.now;
+    try{
+      Date.now=()=>at+7*864e5-1;render();
+      if($('bkGo'))return false;
+      Date.now=()=>at+7*864e5;render();
+      return !!$('bkGo');
+    }finally{Date.now=now}
+  },
+  async 'отмена отправки и ошибка скачивания оставляют напоминание'() {
+    await store.patchSettings({lastBackup:0});
+    Object.defineProperty(navigator,'standalone',{value:true});
+    Object.defineProperty(navigator,'canShare',{value:()=>true});
+    let cancel=true, clicks=0;
+    Object.defineProperty(navigator,'share',{value:async()=>{
+      if(cancel)throw new DOMException('Отмена','AbortError');
+      throw new Error('share failed');
+    }});
+    HTMLAnchorElement.prototype.click=()=>{clicks++;throw new Error('download failed')};
     await $('backupBtn').onclick();
-    const b=$('toast').querySelector('button');
-    if(state.settings.lastBackup||!b)return false;
-    b.click();await Promise.resolve();
-    return state.settings.lastBackup>0;
+    if(clicks||state.settings.lastBackup||!$('bkGo'))return false;
+    cancel=false;
+    await $('backupBtn').onclick();
+    return clicks===1&&!state.settings.lastBackup&&!!$('bkGo');
+  },
+  async 'отправка из настроек снимает напоминание только для исходных данных'() {
+    await store.patchSettings({lastBackup:0});
+    Object.defineProperty(navigator,'standalone',{value:true});
+    Object.defineProperty(navigator,'canShare',{value:()=>true});
+    let replace=false;
+    Object.defineProperty(navigator,'share',{value:async()=>{
+      if(replace)await store.replaceAll({items:state.items,settings:{limitSet:true,lastBackup:0}});
+    }});
+    await $('backupBtn').onclick();
+    if(!state.settings.lastBackup||$('bkGo'))return false;
+    replace=true;
+    await $('backupBtn').onclick();
+    return !state.settings.lastBackup&&!!$('bkGo');
   },
   async 'запоздалое событие после 16 сохранений не откатывает импорт'() {
     const a=localStore(), b=localStore(), item=state.items[0];

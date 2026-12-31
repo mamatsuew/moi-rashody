@@ -7854,16 +7854,16 @@ function renderDataBox(){
   {const m=monthLbl();$('exportBtn').textContent=m.charAt(0).toUpperCase()+m.slice(1).split(' ')[0];$('exportBtn').setAttribute('aria-label','Скачать таблицу за '+m);
     $('exportYear').textContent=state.y+' год';$('exportYear').setAttribute('aria-label',`Скачать таблицу за ${state.y} год`)}
   if(!state.ready||!store) return '';
-  const lb=+state.settings.lastBackup||0;
+  const lb=+state.settings.lastBackup||0, due=!lb||Date.now()-lb>=7*864e5;
   $('brokenDlBtn').hidden=!store.broken().length&&store.status!=='broken';prevLabel();updLabel();guardDraw();
   /* three lines: where the records are, what to do once a week, when the last copy was */
   const backupDay=lb?iso(new Date(lb)):'';
   $('bkLast').innerHTML=backupDay?`<span>Копия</span><time datetime="${backupDay}">${esc(backupDate.format(isoToDate(backupDay)))}</time>`:'копии нет';
-  $('bkLast').className=!lb||Date.now()-lb>7*864e5?'old':'';
+  $('bkLast').className=due?'old':'';
   const mp=memPct();
-  $('storeNote').innerHTML=`<span>${storageScope()}</span><span>${lb?'Последняя копия: '+esc(dayText(iso(new Date(lb)))):'Сохранение копии не подтверждено'}</span><span>Память для записей занята ${mp<1?'меньше чем на 1':'на '+mp} %</span>`;
+  $('storeNote').innerHTML=`<span>${storageScope()}</span><span>${lb?'Последняя выгрузка копии: '+esc(dayText(iso(new Date(lb)))):'Дата копии не указана'}</span><span>Память для записей занята ${mp<1?'меньше чем на 1':'на '+mp} %</span>`;
   return (mp>=60?`<div class="alert"><span>Память для записей занята на ${mp} % — когда она кончится, новые записи не сохранятся</span><button class="primary" id="memGo">Скачать копию</button></div>`:'')
-    +(state.items.length>=10&&!(Date.now()-lb<7*864e5)?`<div class="alert"><span>${lb?'Обновите резервную копию':'Создайте резервную копию'}</span><button class="primary" id="bkGo">Скачать</button></div>`:'');
+    +(state.items.length>=10&&due?`<div class="alert"><span>${lb?'Обновите резервную копию':'Создайте резервную копию'}</span><button class="primary" id="bkGo">Скачать</button></div>`:'');
 }
 $('backupBtn').onclick=async()=>{
   /* the saved data didn't read (or its text waits aside) and nothing else is here: an empty file would pass for a real copy (and count as one) — the damaged text is offered instead */
@@ -7876,13 +7876,11 @@ $('backupBtn').onclick=async()=>{
   const r=await saveFile(`moi-rashody-backup-${iso(new Date())}${pw?'-s-parolem':''}.json`,data,'application/json');
   if(r===false) toast(FILE_ERR);
   if(!r) return;
-  // Neither a link click nor completion of the share sheet confirms a file was kept.
-  toast(pw?'Проверьте, что копия с паролем сохранена.':'Проверьте, что файл копии сохранён.',null,30000,['Файл сохранён',async()=>{
-    try{
-      await store.onGen(gen,()=>store.batch(o=>o.patchSettings({lastBackup:Math.max(at,+o.settings().lastBackup||0)})));
-      toast('Дата копии обновлена');
-    }catch(e){toast(e?.code==='gen'?REGEN:saveErr(e))}
-  }]);
+  // The reminder tracks handoff to the browser or share sheet. A cancelled
+  // share never reaches here. Keep the export time tied to the original data.
+  try{
+    await store.onGen(gen,()=>store.batch(o=>o.patchSettings({lastBackup:Math.max(at,+o.settings().lastBackup||0)})));
+  }catch(e){toast(e?.code==='gen'?REGEN:'Не удалось запомнить дату копии. Проверьте файл и свободное место на устройстве.')}
 };
 /* start over as on a fresh install: records, debts, account balances, trip and broker sums, zakat — all go; the limit and broker % stay */
 let wipeT;
