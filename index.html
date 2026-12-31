@@ -916,6 +916,12 @@ input.num::placeholder{font-family:var(--f-body)}
 .ev-t>.al-mark{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:18px;background:var(--inset)}
 .ev-t>.al-two{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
 .ev-t .al-two>span{overflow-wrap:anywhere}
+.rfform{display:flex;flex-direction:column;gap:12px}
+.rfform label{display:flex;flex-direction:column;gap:var(--sp-1);font-size:var(--fs-xs);color:var(--muted);min-width:0}
+.rfform p{margin:-6px 0 0;font-size:var(--fs-sm);color:var(--muted)}
+.rfform p.err{margin:0;color:var(--bad)}
+.rfform #rfAmt{font-size:22px}
+.item-edit .rfopen{margin:0 -6px;padding-block:0;justify-self:start}
 .evacts{display:flex;justify-content:space-between;gap:12px;margin:8px 0 -12px}
 .evacts .linkbtn{margin:0;padding:4px 0}
 /* above «Записать» of that window: the same sum is written down already */
@@ -2921,7 +2927,10 @@ const typeOf=i=>i.type==='in'?'in':i.type==='transfer'||(i.type==='tr'&&i.from&&
 /* a debt's record is saved as «Дал в долг: …» (loans are found by it: loanRec, DEBT_LBL) and shown in words for anyone (owner, 23.12.2026) */
 const DEBT_SHOW={'Дал в долг':'Дано в долг','Взял в долг':'Взято в долг','Отдал долг':'Отдан долг','Вернул долг':'Возврат долга'};
 const labelOf=i=>i.type==='debt'?String(i.label||'').replace(/^(Дал в долг|Взял в долг|Отдал долг|Вернул долг)(?=:)/,m=>DEBT_SHOW[m]):i.label;
-const nameOf=i=>labelOf(i)||catOf(i.cat).name;
+/* the money a shop gave back for a purchase (owner, 27.12.2026): {type:'out', amount below zero, rf: the purchase's id} — less spending on the day
+   it came back, in the purchase's category; never an income. Only such a record may be below zero */
+const isRf=i=>i.type==='out'&&!!i.rf;
+const baseOf=i=>labelOf(i)||catOf(i.cat).name, nameOf=i=>(isRf(i)?'Возврат: ':'')+baseOf(i);
 /* the accounts. The app's own seven, then those he added on «Деньги» → «Настройки счетов» (settings.accounts, owner, 03.12.2026):
    names / colors — his own for any of them; hidden — gone from every list (only with nothing on it), its records keep its name;
    custom — [{id,name,g,color}]. One order everywhere (the sheet, «Деньги», the filter on «Записи», every list): by group — cards, cash,
@@ -3089,8 +3098,8 @@ function localStore(){
        in «Записи» and can be fixed; a debt's such date goes, a debt with no name gets one. Kept with the next change (see initStore) */
     /* a sum written as text («5000», «1 350,50») is a number, read as the forms read it; one that doesn't read or is below zero becomes 0, to be fixed in «Записи» — what it was is added to the record's comment, to be typed back.
        A sum that is not there at all (null) becomes 0 too: it stayed null, and the notice «поставлено 0 ₽» came back at every start */
-    const num=v=>{const n=typeof v==='number'?v:typeof v==='string'?parseNum(v,9):NaN;return Number.isFinite(n)&&n>=0?n:null};
-    healed=0;healedSum=0;o.items=o.items.filter(obj).map(i=>{const a=num(i.amount);if(a===null){healedSum++;const v=typeof i.amount==='string'||typeof i.amount==='number'?String(i.amount).trim().slice(0,24):'';if(v&&(i.note==null||typeof i.note==='string'))i={...i,note:(i.note?i.note+' · ':'')+`сумма была «${v}»`}}if(a!==i.amount||a===null)i={...i,amount:a??0};
+    const num=(v,neg)=>{const n=typeof v==='number'?v:typeof v==='string'?parseNum(v,9):NaN;return Number.isFinite(n)&&(n>=0||neg)?n:null};
+    healed=0;healedSum=0;o.items=o.items.filter(obj).map(i=>{const a=num(i.amount,isRf(i));if(a===null){healedSum++;const v=typeof i.amount==='string'||typeof i.amount==='number'?String(i.amount).trim().slice(0,24):'';if(v&&(i.note==null||typeof i.note==='string'))i={...i,note:(i.note?i.note+' · ':'')+`сумма была «${v}»`}}if(a!==i.amount||a===null)i={...i,amount:a??0};
       if(i.tripName!=null&&tripNm(i.tripName)!==i.tripName)i={...i,tripName:tripNm(i.tripName)||undefined};
       if(isoOk(i.date))return i;healed++;const c=+i.created;return {...i,date:iso(c>0?new Date(c):new Date())}});
     o.debts=o.debts.filter(obj).map(x=>{const y=x.date==null||isoOk(x.date)?{...x}:(({date,...r})=>r)(x);if(typeof y.name!=='string'||!y.name.trim())y.name='Без имени';if('due' in y&&!isoOk(y.due))delete y.due;return y});
@@ -4618,13 +4627,15 @@ function limFormOn(p,budget,done,then){
     done();saveSettings(limitPatch(v>0?v:0,k));then();if(!v&&budget)toast('Лимит убран')};
   $(p+'Cancel').onclick=()=>{done();render();then()};
 }
+const RF_MORE='вернули больше, чем потратили';
 function renderBudget(spent,out){
   const box=$('budgetBox'), budget=limitAt();
   const meter=$('limitMeter'), lo=$('limitOf'), def=state.settings.limitDefault&&budget===LEGACY_LIMIT&&!limHist().some(x=>x.upTo>=monthKey());
   /* the month card («Л»): the state, its label, the big sum (_full: kept for fitBig), the line under it, the bar */
   const card=$('sumCard'), big=$('total'), lbl=$('sumLabel'), msg=$('limitMsg');
   $('limitSpent').textContent=money(spent);
-  $('limitLine').innerHTML=budget&&out>=0.01?`вне лимита <b>${esc(money(out))}</b>`:'';
+  /* more came back this month (isRf) than was spent: «потрачено −2 000 ₽» is said in words too */
+  $('limitLine').innerHTML=[spent<0?RF_MORE:'',budget&&Math.abs(out)>=0.01?`вне лимита <b>${esc(money(out))}</b>`:''].filter(Boolean).join(' · ');
   if(!budget){
     /* no limit: what is spent, grey; the screen reader hears it, not the limit of an earlier drawing */
     card.dataset.st='none';lbl.textContent='Траты за месяц';big.textContent=big._full=money(r2(spent+out));msg.textContent='Лимит не задан';
@@ -4640,7 +4651,7 @@ function renderBudget(spent,out){
     card.dataset.st=st;
     lbl.textContent=left<0?'Превышение лимита':left===0?'Лимит исчерпан':'Осталось из лимита';
     big.textContent=big._full=(left<0?'−':'')+money(Math.abs(left));msg.textContent=st==='over'?'':pd;
-    meter.hidden=false;meter.firstElementChild.style.width=Math.min(100,p*100)+'%';meter.setAttribute('aria-valuenow',Math.min(100,pc));meter.setAttribute('aria-valuetext',`потрачено ${money(spent)} из ${money(budget)}`);
+    meter.hidden=false;meter.firstElementChild.style.width=Math.max(0,Math.min(100,p*100))+'%';meter.setAttribute('aria-valuenow',Math.max(0,Math.min(100,pc)));meter.setAttribute('aria-valuetext',`потрачено ${money(spent)} из ${money(budget)}`);
     lo.textContent='из '+money(budget)+(def?' · изменить':'');if(def)lo.removeAttribute('aria-label');else lo.setAttribute('aria-label','Лимит '+money(budget)+' — изменить');
   }
   /* «лимит 30 000 ₽» on Учёт: the limit window over Учёт (no limit yet — it opens with its field) */
@@ -4653,7 +4664,7 @@ function renderBudget(spent,out){
 }
 /* under the month's limit, in its window and on «Итоги» the same: what is spent in it, what is left or how much it is over */
 const limRows=(spent,budget)=>{const left=r2(budget-spent), pd=left>=0.01&&isCurrentMonth()?perDay(left):'';
-  return zRow('Потрачено в лимит',money(spent))+(!budget?'':left>=0?zRow('Осталось',money(left),pd,'zsum'):zRow('Превышен на',money(-left),'','zsum zbad'))};
+  return zRow('Потрачено в лимит',money(spent),spent<0?RF_MORE:'')+(!budget?'':left>=0?zRow('Осталось',money(left),pd,'zsum'):zRow('Превышен на',money(-left),'','zsum zbad'))};
 /* the limit window: the month's limit (changed right here), what is spent in it, what is left or how much it is over, the meter */
 function limFill(spent,budget,def){
   const ed=state.limSheet.edit;
@@ -5312,7 +5323,7 @@ function zBuild(){
     if(typeof i.date!=='string')continue;
     let n=null;
     if(typeOf(i)==='debt'&&i.dir==='back') n=String(i.label||'').replace(/^(Вернул долг|Возврат долга):\s*/,'');
-    else if(typeOf(i)==='out'&&catOf(i.cat).id==='sadaqa'&&/^прощён долг: /.test(i.note||'')) n=i.note.replace(/^прощён долг: /,'');
+    else if(typeOf(i)==='out'&&!isRf(i)&&catOf(i.cat).id==='sadaqa'&&/^прощён долг: /.test(i.note||'')) n=i.note.replace(/^прощён долг: /,'');
     else continue;
     recs.push({date:i.date,v:kp(i.amount),left:kp(i.amount),debt:i.debt,name:k(n),c:i.created||0});
   }
@@ -5807,25 +5818,27 @@ function bindZakat(z,M){
 /* whole percents of the categories that share one total, adding up to 100 (largest remainder) */
 function pctOf(list,total){
   const by=categorySums(list);
-  const e=Object.entries(by).map(([c,v])=>{const x=total>0?v/total*100:0;return [c,Math.floor(x+1e-9),x]});
+  const e=Object.entries(by).map(([c,v])=>{const x=total>0&&v>0?v/total*100:0;return [c,Math.floor(x+1e-9),x]});
   let left=Math.round(100-e.reduce((s,x)=>s+x[1],0));
   for(const x of [...e].sort((a,b)=>(b[2]-b[1])-(a[2]-a[1]))){if(left<=0)break;if(x[2]-x[1]>1e-9){x[1]++;left--}}
   return Object.fromEntries(e.map(x=>[x[0],x[1]]));
 }
 /* a category's share: a sum too small for a whole percent is «<1», not 0 */
+/* what the shares are taken of: a category below zero (more came back in it than was spent) has none and takes none from the others */
+const posSum=list=>Object.values(categorySums(list)).reduce((s,v)=>s+Math.max(0,kp(v)),0)/100;
 const pctTxt=(p,v)=>p||!(v>0)?String(p||0):'<1';
 function barsHtml(list,total,pm,mk){
   const by=categorySums(list);
   /* a category at 0 ₽ (a trip result that came to exactly 0) has no bar */
-  const rows=Object.entries(by).filter(r=>r[1]>=0.005).sort((a,b)=>b[1]-a[1]);
-  /* bar length = the share */
+  const rows=Object.entries(by).filter(r=>Math.abs(r[1])>=0.005).sort((a,b)=>b[1]-a[1]);
+  /* bar length = the share; below zero — the sum alone */
   return {n:rows.length,html:rows.map(([c,v])=>`<button type="button" class="bar${String(CAT[c].name).split(/\s+/).some(w=>w.length>11)?' long-label':''}" data-cat="${c}" style="--c:${cvar(c)}" aria-haspopup="dialog">
     <span class="name"><span class="dot"></span><span>${esc(CAT[c].name)}</span></span>
-    <span class="val num">${money(v)}<small>${esc(pctTxt(pm[c],v))} %</small></span>
-    <span class="track"><i style="width:${Math.min(100,v/total*100)}%"></i></span>${(l=>l===null?'':`<span class="bmax${l<0?' over':''}">${maxTxt(l)}</span>`)(mk?maxLeft(c,mk,list):null)}</button>`).join('')};
+    <span class="val num">${money(v)}${v<0?'':`<small>${esc(pctTxt(pm[c],v))} %</small>`}</span>
+    ${v<0?'':`<span class="track"><i style="width:${Math.min(100,v/total*100)}%"></i></span>`}${(l=>l===null?'':`<span class="bmax${l<0?' over':''}">${maxTxt(l)}</span>`)(mk?maxLeft(c,mk,list):null)}</button>`).join('')};
 }
 /* Both expense groups share the same total for their percentages. */
-const bdSets=(out,inc,tripOut)=>{const spent=sum(out)||1, po=pctOf(out,sum(out));
+const bdSets=(out,inc,tripOut)=>{const spent=posSum(out)||1, po=pctOf(out,posSum(out));
   return [['Daily',out.filter(recInLim),spent,po],['Sep',out.filter(i=>!recInLim(i)),spent,po],['In',inc,sum(inc)||1],['Trip',tripOut,sum(tripOut)||1]]};
 function renderBreakdown(out,inc,tripOut){
   const cs=state.catSheet, open=cs&&!$('sheet').hidden, same=open&&cs.y===state.y&&cs.m===state.m;
@@ -5851,7 +5864,7 @@ function catFill(c,k,list,pm){
   /* a trip result of 0 ₽ is not shown here either (zeroEnd): another trip's result of that month may have drawn this bar */
   const recs=list.filter(i=>catOf(i.cat).id===c&&!zeroEnd(i)).sort(byNewest), tot=r2(sum(recs)), n=recs.filter(i=>!i.tripOver).length, inc=k==='In';
   $('sheetTitle').textContent=(CAT[c]?.name||'Другое')+(k==='Trip'?' · командировка':'');
-  $('sheetSub').textContent=`${k==='Trip'?tripShown().label:monthLbl(state.catSheet?.y,state.catSheet?.m)} · ${money(tot)} · ${pctTxt(pm[c],tot)} %`;
+  $('sheetSub').textContent=`${k==='Trip'?tripShown().label:monthLbl(state.catSheet?.y,state.catSheet?.m)} · ${money(tot)}${tot<0?'':` · ${pctTxt(pm[c],tot)} %`}`;
   const sb=$('sheetBody');
   const mk=k==='Daily'||k==='Sep'?monthKey(state.catSheet?.y,state.catSheet?.m):'', ml=mk?maxLeft(c,mk,recs):null;
   sb.innerHTML=(ml===null?'':`<p class="ccount cmax${ml<0?' over':''}">Лимит ${money(maxAt(c,mk))} · <b>${maxTxt(ml)}</b></p>`)+(recs.length?`${n?`<p class="ccount">${n} ${plural(n,'запись','записи','записей')} · нажмите на запись, чтобы изменить</p>`:''}<div class="clist crecs">${recs.map(i=>i.tripOver?tripOverRow(i):itemRow(i,true,null,true)).join('')}</div>`
@@ -5895,27 +5908,32 @@ function tripEditNotice(i,lock){
 }
 function editRow(i){
   const t=typeOf(i), opt=(list,sel)=>list.map(([v,n])=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(n)}</option>`).join('');
-  let f=`<label>Сумма<input name="amount" class="num" inputmode="decimal" value="${vIn(+i.amount||0)}" autocomplete="off"></label><label>Дата<input name="date" type="date" max="${esc(i.date>iso(now)?i.date:iso(now))}" value="${esc(i.date)}"></label>`;
+  const rf=isRf(i), rb=rf?rfBuy(i):null, rn=rfOf(i).length;
+  let f=`<label>Сумма<input name="amount" class="num" inputmode="decimal" value="${vIn(Math.abs(+i.amount||0))}" autocomplete="off"></label><label>Дата<input name="date" type="date"${rb?` min="${esc(rb.date)}"`:''} max="${esc(i.date>iso(now)?i.date:iso(now))}" value="${esc(i.date)}"></label>`;
   if(t==='tr') f+=`<label>Откуда<select name="from">${opt(EDIT_ACCS(i.from),i.from)}</select></label><label>Куда<select name="to">${opt(EDIT_ACCS(i.to),i.to)}</select></label>
     <label class="full">Комментарий<input name="note" value="${esc(i.note||'')}" maxlength="80"></label>`;
   else if(t==='debt'){const d=recDebt(i);f+=`<label class="full">${({back:'Куда вернули',in:'На какой счёт пришли',pay:'С какого счёта отдали'})[i.dir]||'С какого счёта дали'}<select name="acc">${opt(EDIT_ACCS(i.acc),i.acc)}</select></label>`
     +(d?`<small class="full" style="color:var(--muted);font-size:12px">Долг на вкладке «Долги» изменится вместе с записью: ${esc(d.name)}</small>`:'')}
+  /* money that came back: its category and kind are the purchase's */
+  else if(rf) f+=`<label class="full">Куда вернули<select name="acc"><option value="">не указан</option>${opt(EDIT_ACCS(i.acc),i.acc)}</select></label><label class="full">Комментарий<input name="note" value="${esc(i.note||'')}" maxlength="80"></label>
+    ${rb?`<small class="full" style="color:var(--muted);font-size:12px">Покупка: ${esc(baseOf(rb))}, ${money(+rb.amount||0)}, ${esc(dayText(rb.date))}</small>`:''}`;
   else{
     const cur=catOf(i.cat), sc=isTrip(i)?'trip':'own', sg=(k,v,n,on,x)=>`<button type="button" data-${k}="${v}" aria-pressed="${on}"${x?' disabled':''}>${n}</button>`;
     /* a wrong «Расход/Доход» or «Личное/Командировка» is fixed here too — not for the records «Командировка закончилась» made
        or the садака a debt was forgiven into (fd): their category and «no account» stay, only the sum, date and comment change */
     const fd=t==='out'&&recDebt(i), pd=ptDebt(i), lock=cur.auto||!!fd, bk=isBack(i);
     /* paid for the partner too (owner, 09.12.2026): his part is a debt on «Долги»; «Расход» stays — the loan exists only for an expense; «Откуда» and «Дата» carry over to it on save */
-    f+=`${pd?`<small class="full" style="color:var(--muted);font-size:12px">Это ваша часть. Ещё ${money(+pd.amount||0)} — долг напарника (${esc(pd.name)}), он на «Долгах».</small>`:''}${lock?'':`<div class="full eseg"><div class="seg" role="group" aria-label="Тип записи">${sg('et','out','Расход',t==='out')+sg('et','in','Доход',t==='in',!!pd)}</div>${tripsOn()||sc==='trip'?`<div class="seg" role="group" aria-label="Чьи деньги">${sg('es','own','Личное',sc==='own')+sg('es','trip','Командировка',sc==='trip')}</div>`:''}</div>`}
+    f+=`${pd?`<small class="full" style="color:var(--muted);font-size:12px">Это ваша часть. Ещё ${money(+pd.amount||0)} — долг напарника (${esc(pd.name)}), он на «Долгах».</small>`:''}${lock?'':`<div class="full eseg"><div class="seg" role="group" aria-label="Тип записи">${sg('et','out','Расход',t==='out')+sg('et','in','Доход',t==='in',!!pd||!!rn)}</div>${tripsOn()||sc==='trip'?`<div class="seg" role="group" aria-label="Чьи деньги">${sg('es','own','Личное',sc==='own')+sg('es','trip','Командировка',sc==='trip',!!rn)}</div>`:''}${rn?`<small style="color:var(--muted);font-size:12px">Вернули ${money(rfSum(i))}: пока есть возврат, это личный расход.</small>`:''}</div>`}
       <label${lock&&!bk?' class="full"':''}>Категория<select name="cat"${lock?` disabled><option value="${cur.id}" selected>${esc(cur.name)}</option>`:`>${catOpts(t==='in'?'in':'out',sc,cur.id)}`}</select></label>
       ${fd?`<small class="full" style="color:var(--muted);font-size:12px">Долг на вкладке «Долги» изменится вместе с записью: ${esc(fd.name)}</small>`:''}
       ${lock&&!bk?'':`<label><span data-accl>${t==='in'?'Куда пришли':'Откуда'}</span><select name="acc"><option value="">не указан</option>${opt(EDIT_ACCS(i.acc),i.acc)}</select></label>`}
       <label class="full" data-lbl ${cur.custom?'':'hidden'}><span data-lblt>${t==='in'?'Что за доход':'На что потратили'}</span><input name="label" value="${esc(i.label||'')}" maxlength="40"></label>
       <label class="full">Комментарий<input name="note" value="${esc(i.note||'')}" maxlength="80"></label>
-      ${lock||pd?'':`<label class="full evsw pswitch"${evCan(sc,cur.id)?'':' hidden'}><span>Повторять каждый месяц</span><input type="checkbox" role="switch" name="ev"${evOf(i)?' checked':''}><i aria-hidden="true"></i></label><small class="full evh" hidden></small>`}`;
+      ${lock||pd?'':`<label class="full evsw pswitch"${evCan(sc,cur.id)?'':' hidden'}><span>Повторять каждый месяц</span><input type="checkbox" role="switch" name="ev"${evOf(i)?' checked':''}><i aria-hidden="true"></i></label><small class="full evh" hidden></small>`}
+      ${rfCan(i)?`<button type="button" class="linkbtn full rfopen" data-rfopen>Вернули деньги</button>`:''}`;
     f+=tripEditNotice(i,lock);
   }
-  return `<form class="item-edit" data-edit="${esc(i.id)}"${t==='in'||t==='out'?` data-et="${t}" data-es="${isTrip(i)?'trip':'own'}" data-c0="${catOf(i.cat).id}"`:''} novalidate>${f}<p class="err full" role="alert" hidden></p>
+  return `<form class="item-edit" data-edit="${esc(i.id)}"${!rf&&(t==='in'||t==='out')?` data-et="${t}" data-es="${isTrip(i)?'trip':'own'}" data-c0="${catOf(i.cat).id}"`:''} novalidate>${f}<p class="err full" role="alert" hidden></p>
     <div class="row full"><button class="primary" type="submit">Сохранить</button><button class="linkbtn" type="button" data-ecancel>Отмена</button><button class="del" type="button" data-id="${esc(i.id)}">Удалить</button></div></form>`;
 }
 function renderItemEditor(){
@@ -5932,7 +5950,7 @@ function renderItemEditor(){
   host.innerHTML=i?`<div class="wmodal item-editor-modal" data-item-edit role="dialog" aria-modal="true" aria-labelledby="itemEditTitle">
     <div class="sheet-bg" data-itemeditclose></div>
     <section class="item-editor-panel">
-      <div class="debt-add-head"><div><b id="itemEditTitle" tabindex="-1">Изменить запись</b><span>${money(+i.amount||0)}</span></div><button type="button" class="dp-x" data-itemeditclose aria-label="Закрыть окно редактирования">✕</button></div>
+      <div class="debt-add-head"><div><b id="itemEditTitle" tabindex="-1">Изменить ${isRf(i)?'возврат':'запись'}</b><span>${isRf(i)?'+':''}${money(isRf(i)?Math.abs(+i.amount||0):+i.amount||0)}</span></div><button type="button" class="dp-x" data-itemeditclose aria-label="Закрыть окно редактирования">✕</button></div>
       ${editRow(i)}
     </section>
   </div>`:'';
@@ -5989,6 +6007,7 @@ function bindEdits(root){
         l.hidden=!evCan(f.dataset.es,E.cat.value);h.hidden=l.hidden||!E.ev.checked;h.textContent=!p?'':evOf(it)?.off?'Сейчас на паузе':'Появится на «Учёте» '+evWhen(p.next)};
       f.addEventListener('input',sync);f.addEventListener('change',sync);f.querySelectorAll('[data-et],[data-es]').forEach(b=>b.addEventListener('click',sync));sync()}
     f.querySelector('[data-ecancel]').onclick=closeItemEditor;
+    const ro=f.querySelector('[data-rfopen]');if(ro) ro.onclick=()=>rfSheet(f.dataset.edit);
     overWatch(f,f.querySelector('button[type=submit]'),f.querySelector('.err'));futWatch(f,f.elements.date,f.querySelector('.err'));
     if(f.elements.from) sameWatch(f.elements.from,f.elements.to,f.querySelector('.err'));
     f.onsubmit=async e=>{
@@ -5998,11 +6017,19 @@ function bindEdits(root){
       const fail=m=>{err.textContent=m;err.hidden=false;if(!(parseNum(E.amount.value)>0)||m===BIG_ERR()){fieldErr(E.amount,err);E.amount.addEventListener('input',()=>{if(err.textContent===m)err.hidden=true},{once:true})}};
       const v=parseNum(E.amount.value); if(!(v>0)) return fail(E.amount.value.trim()&&isNaN(v)?NUM_ERR+'.':'Введите сумму больше нуля.');
       /* the same cap as a new record (a sum already over it, saved before the cap, may stay) */
-      if(v>MAX_ENTRY&&Math.abs(v-(+i.amount||0))>=0.005) return fail(BIG_ERR());
+      if(v>MAX_ENTRY&&Math.abs(v-Math.abs(+i.amount||0))>=0.005) return fail(BIG_ERR());
       const p={amount:r2(v),date:E.date.value||i.date};
       /* its own day may be «tomorrow» here (written a time zone ahead): only a later day picked now is stopped */
       if(p.date>iso(now)&&p.date!==i.date) return fail(FUTURE_ERR);
       if(early(p.date)&&p.date!==i.date) return fail(EARLY_ERR);
+      /* money that came back: kept below zero, no more than the purchase has left to give back, no earlier than it */
+      const rf=isRf(i), rb=rf?rfBuy(i):null, rs=rfOf(i);
+      if(rb&&kp(v)>kp(rfLeft(rb,i.id))) return fail(rfOver(rb,i.id));
+      if(rb&&p.date<rb.date&&p.date!==i.date) return fail(RF_EARLY);
+      if(rf) p.amount=-p.amount;
+      /* a purchase with money back: no smaller than what came back, no later than the first of it */
+      if(rs.length&&kp(v)<kp(rfSum(i))) return fail(`Уже вернули ${money(rfSum(i))} — сумма не может быть меньше.`);
+      if(rs.length&&p.date>i.date&&rs.some(r=>r.date<p.date)) return fail('Деньги вернули раньше этой даты — сначала поправьте возврат.');
       if(E.from){if(E.from.value===E.to.value){fieldErr(E.to,err);return fail(SAME_ERR)}p.from=E.from.value;p.to=E.to.value}
       if(E.acc) p.acc=E.acc.value||'';
       /* the result of an ended trip lies on no account: its money is already counted where the trip money was */
@@ -6010,6 +6037,7 @@ function bindEdits(root){
       if(E.cat&&!E.cat.disabled){if(!E.cat.value) return fail('Выберите категорию.');p.cat=E.cat.value;const c=CAT[p.cat];
         if(c.custom){const l=E.label.value.trim();if(!l) return fail(f.dataset.et==='in'?'Впишите, что за доход.':'Впишите, на что потратили.');p.label=l} else p.label=''}
       if(f.dataset.et){p.type=f.dataset.et;p.scope=f.dataset.es==='trip'?'trip':undefined}
+      if(rs.length&&(p.type!=='out'||p.scope||RF_NO.includes(p.cat))) return fail(RF_NO.includes(p.cat)?`За эту покупку вернули деньги — в «${CAT[p.cat].name}» её не перенести.`:'За эту покупку вернули деньги — она остаётся личным расходом.');
       /* «Брокер» / «Копильник» is money put there from another account — from the same account nothing moves.
          Picked here for a personal record, it is saved as a transfer from that account, as saveEntry does: money moved is not spending,
          so it stays out of «Расходы» and «Баланс». A record that already is one (older versions saved it as an expense) stays as it was;
@@ -6064,7 +6092,7 @@ function bindEdits(root){
       /* its report follows too (a new category with the same sum as well) */
       /* a trip result's own sum fixed here: its % moves the debt to the broker typed since («Сверить»), as tripCloseFix does — else deleting it
          and ending the trip again owes the difference twice */
-      try{const tn=await store.batch(o=>{o.update(i.id,p);if(evNew||evOff)o.patchSettings({every:[...evList(o.settings()).filter(x=>x.id!==(ev0?.id||p.ev)),...(evNew?[evNew]:[])]});brokerFix(o,i,{...i,...p});if(TRIP_END.includes(catOf(i.cat).id))repHand(o,i,{...i,...p});if(dp)o.updateDebt(d.id,dp);if(zx)o.patchSettings({zakat:zx.z});if(lp){if(L)o.update(L.id,lp);o.updateDebt(pd.id,{date:p.date})}
+      try{const tn=await store.batch(o=>{o.update(i.id,p);if(p.cat)rs.forEach(r=>o.update(r.id,{cat:p.cat,label:p.label}));if(evNew||evOff)o.patchSettings({every:[...evList(o.settings()).filter(x=>x.id!==(ev0?.id||p.ev)),...(evNew?[evNew]:[])]});brokerFix(o,i,{...i,...p});if(TRIP_END.includes(catOf(i.cat).id))repHand(o,i,{...i,...p});if(dp)o.updateDebt(d.id,dp);if(zx)o.patchSettings({zakat:zx.z});if(lp){if(L)o.update(L.id,lp);o.updateDebt(pd.id,{date:p.date})}
           /* «Заплатил и за напарника» moved out of an ended trip (to «Личное») or back into it: the partner's loan leaves that trip's report or
              comes back with the record — it stayed there as «Напарник должен», though the expense was no longer the trip's */
           if(!tco&&!tcn&&(i.pastTrip||ni.pastTrip)&&!tripClosed(i)&&!tripClosed(ni)){
@@ -6226,21 +6254,63 @@ function itemRow(i,showDate,af,own,ttl){
   const sg=s=>Math.abs(+i.amount||0)<0.005?'':s;
   if(t==='debt'){cls='tr';titleText=String(ttl?ttl[0]:labelOf(i)||'Долг');what=ttl?`<b>${ttl[0]}</b>${ttl[1]?`<span>${ttl[1]}</span>`:''}`:`<b>${esc(labelOf(i)||'Долг')}</b>${sp}${sj(dd,accTag(i.acc)||'—')}</span>${i._dn?`<span>${esc(i._dn)}</span>`:''}`;amt=sg(i.dir==='back'||i.dir==='in'?'+':'−')+money(+i.amount||0);acls=i.dir==='back'||i.dir==='in'?'pos':'spend'}
   else if(t==='tr'){cls='tr';titleText='Перевод';what=`<b>Перевод</b>${sp}${sj(dd,`${accTag(i.from)||'?'} → ${accTag(i.to)||'?'}`)}</span>${i.note?`<span>${esc(i.note)}</span>`:''}`;amt=money(+i.amount||0)}
-  else{cls=inc?'in':'';acls=inc?'pos':'spend';const pl=i._pt, nn=pl?String(i.note||'').replace(/(^| · )за напарника .*$/,''):i.note, nt=own&&!i.label&&nn;titleText=String(own?(i.label||nn||nameOf(i)):nameOf(i));
-    const sub=sj(dd,af&&i.acc!==af?`${accTag(i.acc)} → ${accTag(af)}`:accTag(i.acc),nn&&!nt?esc(nn):'',pl?esc(i._ptn)+' должен '+money(+pl.amount||0):'');
-    what=`<b>${esc(titleText)}${isTrip(i)?'<span class="tag trip">командировка</span>':''}</b>${sub?`${sp}${sub}</span>`:''}`;amt=sg(inc?'+':'−')+money(r2((+i.amount||0)+(pl?+pl.amount||0:0)))}
+  else{cls=inc?'in':'';acls=inc?'pos':'spend';const pl=i._pt, nn=pl?String(i.note||'').replace(/(^| · )за напарника .*$/,''):i.note, nt=own&&!i.label&&nn&&!isRf(i);titleText=String(own&&!isRf(i)?(i.label||nn||nameOf(i)):nameOf(i));
+    const rf=isRf(i), rb=rfSum(i), sub=sj(dd,af&&i.acc!==af?`${accTag(i.acc)} → ${accTag(af)}`:accTag(i.acc),rb?'вернули '+money(rb):'',nn&&!nt?esc(nn):'',pl?esc(i._ptn)+' должен '+money(+pl.amount||0):'');
+    what=`<b>${esc(titleText)}${isTrip(i)?'<span class="tag trip">командировка</span>':''}</b>${sub?`${sp}${sub}</span>`:''}`;amt=sg(inc||rf?'+':'−')+money(rf?Math.abs(+i.amount||0):r2((+i.amount||0)+(pl?+pl.amount||0:0)));if(rf)acls='pos'}
   /* in Записи with an account chosen the sign is that account's: in or out of it */
   const dv=af?r2(walletDelta(i,af)+(i._pt?walletDelta(i._pt,af):0)):0;if(dv){amt=(dv>0?'+':'−')+money(Math.abs(dv));acls=dv>0?'pos':'spend'}
   const ic=t==='tr'?'⇄':t==='debt'?'🤝':(ICON[catOf(i.cat).id]||'•');
   const longWord=titleText.split(/\s+/).some(w=>w.length>11), veryLongWord=titleText.split(/\s+/).some(w=>w.length>28);
   return `<div class="item ${cls}${longWord?' long-label':''}${veryLongWord?' very-long-label':''}"${t==='in'||t==='out'?` style="--c:${cvar(i.cat)}"`:''}><span class="ic" aria-hidden="true">${ic}</span>
     <div class="what">${what}</div>
-    <button type="button" class="amt ${acls}" data-act="${id}" aria-expanded="${open}" aria-label="Действия с записью: ${esc(t==='tr'?`Перевод ${wName(i.from)||'?'} → ${wName(i.to)||'?'}`:t==='debt'?labelOf(i)||'Долг':(own?i.label||i.note||nameOf(i):nameOf(i))+(isTrip(i)?', командировка':''))}, ${esc(amt)}${dd?', '+dd:''}">${amt}</button>
+    <button type="button" class="amt ${acls}" data-act="${id}" aria-expanded="${open}" aria-label="Действия с записью: ${esc(t==='tr'?`Перевод ${wName(i.from)||'?'} → ${wName(i.to)||'?'}`:t==='debt'?labelOf(i)||'Долг':(own&&!isRf(i)?i.label||i.note||nameOf(i):nameOf(i))+(isTrip(i)?', командировка':''))}, ${esc(amt)}${dd?', '+dd:''}">${amt}</button>
     ${open?`<div class="itemacts"><button type="button" class="linkbtn" data-open="${id}">Изменить</button><button type="button" class="del" data-id="${id}">Удалить</button></div>`:''}</div>`;
 }
 /* «Заплатил и за напарника»: the partner's loan saved in the same write as this expense (saveEntry gives both the same created,
    tripReport finds it so too) — or null */
-const ptDebt=i=>typeOf(i)==='out'&&!i.debt&&+i.created>0?state.debts.find(d=>d.trip&&!d.mine&&+d.created===+i.created)||null:null;
+const ptDebt=i=>typeOf(i)==='out'&&!i.debt&&!isRf(i)&&+i.created>0?state.debts.find(d=>d.trip&&!d.mine&&+d.created===+i.created)||null:null;
+/* ---------- «Вернули деньги» ----------
+   the money back for each purchase, by its id (made anew with every change: state.items is a new list then) */
+let rfAt=null, rfMap=null;
+const rfOf=i=>{if(rfAt!==state.items){rfAt=state.items;rfMap=new Map();for(const x of rfAt)if(isRf(x))rfMap.has(x.rf)?rfMap.get(x.rf).push(x):rfMap.set(x.rf,[x])}return rfMap.get(i.id)||[]};
+/* skip: one of them left out — the one being changed */
+const rfSum=(i,skip)=>rfOf(i).reduce((s,x)=>x.id===skip?s:s-kp(x.amount),0)/100, rfLeft=(i,skip)=>Math.max(0,kp(i.amount)-kp(rfSum(i,skip)))/100;
+const rfBuy=i=>state.items.find(x=>x.id===i.rf&&!isRf(x))||null;
+/* money moved or given as zakat is not a purchase; nor is a trip's record, a debt's, one paid for the partner too, one the app made itself */
+const rfN=n=>n===1?'возвратом':`возвратами (${n})`;
+const RF_NO=['broker','invest','zakat'], RF_EARLY='Деньги не могли вернуть раньше покупки.', rfOver=(i,skip)=>(l=>l<0.005?'За эту покупку уже вернули всё.':`Можно вернуть не больше ${money(l)}.`)(rfLeft(i,skip));
+const rfCan=i=>typeOf(i)==='out'&&!isRf(i)&&!isTrip(i)&&!i.debt&&!/^прощён долг: /.test(i.note||'')&&!ptDebt(i)&&!catOf(i.cat).auto&&!RF_NO.includes(catOf(i.cat).id)&&rfLeft(i)>=0.005;
+function rfSheet(id){
+  const i=state.items.find(x=>x.id===id);if(!i||!rfCan(i))return;
+  state.editItem=null;state.actItem=null;render();onScreen(`[data-act="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+  toastOff();state.pend=null;state.catSheet=null;state.limSheet=null;state.repSheet=null;
+  $('sheet').classList.remove('cats');$('sheet').classList.add('centered');
+  const back=rfSum(i), acc=ALL_ACCS.some(w=>w.id===i.acc)?i.acc:'', t=iso(now), top=i.date>t?i.date:t;
+  $('sheetTitle').textContent='Вернули деньги';$('sheetSub').textContent=`${baseOf(i)} · ${dayText(i.date)}`;
+  $('sheetBack').style.visibility='hidden';$('sheetBack').onclick=null;
+  $('sheetBody').innerHTML=`<form id="rfForm" class="rfform" novalidate><label>Сумма<input id="rfAmt" class="num" inputmode="decimal" value="${vIn(rfLeft(i))}" autocomplete="off"></label>
+    ${back?`<p>Покупка ${money(+i.amount)} · уже вернули ${money(back)}</p>`:''}
+    <label>Куда вернули<select id="rfAcc">${(acc?[]:[['','не указан']]).concat(EDIT_ACCS(acc)).map(([v,n])=>`<option value="${esc(v)}"${v===acc?' selected':''}>${esc(n)}</option>`).join('')}</select></label>
+    <label>Дата<input id="rfDate" type="date" min="${esc(i.date)}" max="${esc(top)}" value="${esc(top)}"></label>
+    <p class="err" role="alert" id="rfErr" hidden></p><button class="submit" type="submit">Записать возврат</button></form>`;
+  const f=$('rfForm'), a=$('rfAmt'), d=$('rfDate'), er=$('rfErr'), b=f.querySelector('.submit'), no=(m,x)=>{er.textContent=m;er.hidden=false;fieldErr(x,er);x?.focus({preventScroll:true})};
+  selIn(a);[a,d].forEach(x=>x.addEventListener('input',()=>{er.hidden=true}));futWatch(f,d,er);
+  f.onsubmit=async e=>{e.preventDefault();if(b.disabled)return;
+    /* read anew: another open copy of the app may have changed it meanwhile */
+    const it=state.items.find(x=>x.id===id), v=parseNum(a.value), day=d.value||iso(now);
+    if(!it||!rfCan(it)) return no(it?rfOver(it):'Этой покупки больше нет.');
+    if(!(v>0)) return no(a.value.trim()&&isNaN(v)?NUM_ERR+'.':'Введите сумму больше нуля.',a);
+    if(kp(v)>kp(rfLeft(it))) return no(rfOver(it),a);
+    if(day>iso(now)&&day!==it.date) return no(FUTURE_ERR,d);
+    if(day<it.date) return no(RF_EARLY,d);
+    b.disabled=true;
+    const rec={type:'out',amount:-r2(v),cat:it.cat,acc:$('rfAcc').value,date:day,label:it.label||'',note:'',created:Date.now(),rf:id};
+    try{const n=await store.batch(o=>o.add(rec));closeSheet();
+      toast(`Возврат: ${baseOf(it)} +${money(r2(v))}${rec.acc?' · '+WNAME[rec.acc]:''}${heldNote(rec)}`,()=>store.batch(o=>{o.remove(n)}),0,day.slice(0,7)!==monthKey()?['Показать',()=>showMonth(day)]:null)}
+    catch(x){b.disabled=false;no(saveErr(x))}};
+  $('sheet').hidden=false;fresh();dlgSync();$('sheetTitle').focus({preventScroll:true});
+  $('sheet').querySelector('.sheet-panel').scrollTop=0;
+}
 /* a debt record takes its debt along: a deleted return is no longer returned; the loan record itself — the whole debt goes (delDebt) */
 const delItem=async(id,keep)=>{const it=state.items.find(i=>i.id===id), d=it&&recDebt(it);state.editItem=null;state.actItem=null;
   if(d&&isLoan(it)) return delDebt(d.id);
@@ -6253,18 +6323,21 @@ const delItem=async(id,keep)=>{const it=state.items.find(i=>i.id===id), d=it&&re
   const pd=!keep&&it?ptDebt(it):null, pr=pd?debtRecs(pd):[], pz=pd?debtZx(pd):[], js=x=>JSON.stringify(x);
   /* the record, its debt and its trip — one write; the trip going on again has no report any more */
   const ev=it&&!evMates(it).length?evOf(it):null, evBack=o=>o.patchSettings({every:[...evList(o.settings()).filter(x=>x.id!==ev.id),ev]}), evB=evBackOf(it);
-  const tn=await store.batch(o=>{o.remove(id);endDel(o,it);if(ev)o.patchSettings({every:evList(o.settings()).filter(x=>x.id!==ev.id)});if(evB)evPut(o,evB.id,{next:it.date});if(dp&&typeof dp==='object')o.updateDebt(d.id,dp);if(zx)o.patchSettings({zakat:zx.z});
+  /* a purchase takes the money back for it along */
+  const rs=it?rfOf(it):[];
+  const tn=await store.batch(o=>{o.remove(id);endDel(o,it);rs.forEach(x=>{o.remove(x.id);endDel(o,x)});if(ev)o.patchSettings({every:evList(o.settings()).filter(x=>x.id!==ev.id)});if(evB)evPut(o,evB.id,{next:it.date});if(dp&&typeof dp==='object')o.updateDebt(d.id,dp);if(zx)o.patchSettings({zakat:zx.z});
     if(pd){o.removeDebt(pd.id,pr.map(i=>i.id));if(pz.length){const z=o.settings().zakat||{};o.patchSettings({zakat:{...z,extra:(z.extra||[]).filter(x=>x.debt!==pd.id)}})}}
     if(tp){tripReopen(o,tp);o.patchSettings({tripReports:repList().filter(r=>Math.abs((+r.at||0)-(it.created||0))>5000)})}if(report)repFix(o,report,it,null,null,pd);return tc?' · итог командировки теперь '+tripCloseFix(o,tc,r2(-tripVal(it))):''});
   const zn=(zx?` · закят ${zxWhat(it)} (${money(zx.removed)}) снят`:'')+(pz.length?` · закят с долга (${money(r2(sum(pz)))}) снят`:'')+zkMoved(zk0);
-  return it?[()=>store.batch(o=>{o.restore(it);endDel(o,it,1);if(ev)evBack(o);if(evB)evPut(o,evB.id,{next:evB.next});if(d0)o.updateDebt(d.id,d0);if(tc0)closeBack(o,tc0);if(tp)tripReopen(o,s0);if(tp||report)o.patchSettings({tripReports:rp0});
+  return it?[()=>store.batch(o=>{o.restore(it);endDel(o,it,1);rs.forEach(x=>{o.restore(x);endDel(o,x,1)});if(ev)evBack(o);if(evB)evPut(o,evB.id,{next:evB.next});if(d0)o.updateDebt(d.id,d0);if(tc0)closeBack(o,tc0);if(tp)tripReopen(o,s0);if(tp||report)o.patchSettings({tripReports:rp0});
       if(zx){const z=o.settings().zakat;if(z&&zxOf(it,z)<0){
         const extra=[...(z.extra||[])];extra.splice(zx.k,0,zx.x);
         zxSpread(extra,new Set([zx.x.debt]),it);o.patchSettings({zakat:{...z,extra}})}}
       if(pd){o.restoreDebt(pd,pr);if(pz.length){const z=o.settings().zakat||{}, e=z.extra||[];o.patchSettings({zakat:{...z,extra:[...e,...pz.filter(x=>!e.some(y=>js(y)===js(x)))]}})}}}),
-    'Запись удалена'+(ev?' · больше не повторяется':evB&&!evB.off?' · платёж снова ждёт записи':'')+(dp&&typeof dp==='object'?debtNote({...d,...dp}):'')+(pd?` · долг удалён вместе с записями: ${pd.name} — ${money(+pd.amount||0)}`:'')+zn+tn+(tp?' · командировка снова идёт':'')]:null};
+    'Запись удалена'+(rs.length?` · вместе с ${rfN(rs.length)}`:'')+(ev?' · больше не повторяется':evB&&!evB.off?' · платёж снова ждёт записи':'')+(dp&&typeof dp==='object'?debtNote({...d,...dp}):'')+(pd?` · долг удалён вместе с записями: ${pd.name} — ${money(+pd.amount||0)}`:'')+zn+tn+(tp?' · командировка снова идёт':'')]:null};
 /* the first tap on «Удалить» of a record: a loan record asks about its debt, a trip record says what happens to the trip */
 const delAsk=id=>{const it=state.items.find(i=>i.id===id), d=it&&recDebt(it);if(d&&isLoan(it)){const sh=recsShift(debtRecs(d)), w=[+d.returned>0?`${d.mine?'выплатами':'возвратами'} (${money(+d.returned)})`:'',+d.forgiven>0&&!d.mine?`садакой (${money(+d.forgiven)})`:''].filter(Boolean).join(' и ');return `Удалится и долг: ${d.name}${w?', вместе с '+w:''}.${sh?' '+sh+'.':''}${debtZxAsk(d)} Точно?`}
+  const rs=it?rfOf(it):[];if(rs.length){const sh=recsShift([it,...rs]);return [`Удалится вместе с ${rfN(rs.length)} — ${money(rfSum(it))}.${sh?' '+sh+'.':''} Удалить?`]}
   const tc=it&&tripClosed(it), tp=it&&!tc&&tripEndPrev(it);
   /* an income or a transfer in gone takes its account below zero: said in the question, as the other forms do */
   const ow=it&&overdraw(null,it), on=ow?`${WNAME[ow.id]} станет ${money(ow.after)}. `:'';
@@ -6849,9 +6922,10 @@ function rangeSay(i,R,S,P){
     if(up&&up[1]>=Math.max(500,P.out*.05))out.push(`Больше всего выросло: ${esc(CAT[up[0]].name)} — на ${money(up[1])}.`);
     if(dn&&-dn[1]>=Math.max(500,P.out*.05))out.push(`Больше всего сократилось: ${esc(CAT[dn[0]].name)} — на ${money(-dn[1])}.`)}
   const k=iso(now).slice(0,7), lim=limitAt(k), dn=now.getDate(), dm=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
-  if(i.p==='month'&&lim&&dn>=7&&dn<dm){const f=r2(S.lim/dn*dm);out.push(`Если тратить в том же темпе, к концу месяца в лимит выйдет около ${fmt0.format(Math.round(f/100)*100)}\u00a0₽ из ${money(lim)}.`)}
-  const top=S.outs.filter(x=>!x.tripOver).sort((a,b)=>b.amount-a.amount)[0];
-  if(top&&S.outs.length>=5&&top.amount>=S.out*.15)out.push(`Самая крупная трата: ${esc(top.label||catOf(top.cat).name)} — ${money(top.amount)}, ${dayText(top.date)}.`);
+  if(i.p==='month'&&lim&&S.lim>0&&dn>=7&&dn<dm){const f=r2(S.lim/dn*dm);out.push(`Если тратить в том же темпе, к концу месяца в лимит выйдет около ${fmt0.format(Math.round(f/100)*100)}\u00a0₽ из ${money(lim)}.`)}
+  /* a purchase counts for what was not given back */
+  const top=S.outs.filter(x=>!x.tripOver&&!isRf(x)).map(x=>({...x,amount:r2(x.amount-rfSum(x))})).sort((a,b)=>b.amount-a.amount)[0];
+  if(top&&S.outs.length>=5&&top.amount>=0.01&&top.amount>=S.out*.15)out.push(`Самая крупная трата: ${esc(top.label||catOf(top.cat).name)} — ${money(top.amount)}, ${dayText(top.date)}.`);
   return out;
 }
 /* a usual month: the mean of the last 3, 6 and 12 whole months — only when the records go that far back */
@@ -6870,7 +6944,7 @@ function infoRange(i,box){
   const diff=(x,y)=>{const d=r2(x-y);return y<0.005?(x<0.005?'':'раньше не было'):d===0?'столько же, сколько раньше':`${d>0?'больше':'меньше'} на ${money(Math.abs(d))}${pctIs(d/y*100)?` (${pct1(d/y*100)})`:''}`};
   if(i.cat&&S.by[i.cat]!==undefined){const l=S.outs.filter(x=>catOf(x.cat).id===i.cat).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.created||0)-(a.created||0));
     $('infoT').textContent=CAT[i.cat].name;$('infoBack').hidden=false;
-    box.innerHTML=`<p>${span(R.from,R.to)} · ${l.length} ${plural(l.length,'запись','записи','записей')} · ${money(S.by[i.cat])}</p><div class="ycard">${l.slice(0,200).map(x=>infoRow(esc(x.label||x.note||CAT[i.cat].name),money(x.amount),'',dayText(x.date)+(wName(x.acc)?' · '+esc(wName(x.acc)):''))).join('')}</div>${l.length>200?'<p>Показаны последние 200.</p>':''}`;return}
+    box.innerHTML=`<p>${span(R.from,R.to)} · ${l.length} ${plural(l.length,'запись','записи','записей')} · ${money(S.by[i.cat])}</p><div class="ycard">${l.slice(0,200).map(x=>infoRow(esc(isRf(x)?nameOf(x):x.label||x.note||CAT[i.cat].name),money(x.amount),'',dayText(x.date)+(wName(x.acc)?' · '+esc(wName(x.acc)):''))).join('')}</div>${l.length>200?'<p>Показаны последние 200.</p>':''}`;return}
   const say=rangeSay(i,R,S,cmp?P:null), us=i.p==='month'?usualMonths():[];
   box.innerHTML=`<div class="iper" role="group" aria-label="Срок">${RP.map(([k,t])=>`<button type="button" class="chip" data-rp="${k}" aria-pressed="${k===i.p}">${t}</button>`).join('')}</div>
     ${i.p==='own'?`<div class="iown"><label>С какого дня<input type="date" id="irF" value="${i.from}" max="${iso(now)}"></label><label>По какой<input type="date" id="irT" value="${i.to}" max="${iso(now)}"></label></div>${i.from>i.to?'<p class="err" role="alert">Первый день — позже последнего.</p>':''}`:''}
@@ -6879,7 +6953,7 @@ function infoRange(i,box){
     ${cmp?`<div><h3>Против ${span(R.pf,R.pt)}</h3><div class="ycard">${infoRow('Расходы',money(P.out),'',diff(S.out,P.out))}${infoRow('Доходы',money(P.inc),'',diff(S.inc,P.inc))}</div></div>`:`<p>Сравнить не с чем: записи начинаются с ${dayText(from0)}.</p>`}
     ${us.length?`<div><h3>Обычно за месяц уходит</h3><div class="ycard">${us.map(([k,v])=>infoRow(`В среднем за ${k} ${plural(k,'месяц','месяца','месяцев')}`,money(v))).join('')}</div></div>`:''}
     ${say.length?`<div><h3>Заметно</h3>${say.map(t=>`<p>${t}</p>`).join('')}</div>`:''}
-    ${cats.length?`<div><h3>Куда ушли деньги</h3><div class="ycard">${cut.map(([c,v])=>`<button type="button" data-ic="${esc(c)}"><span>${esc(CAT[c].name)}<small>${Math.round(v/S.out*100)||'<1'}\u00a0%</small></span><b>${money(r2(v))} ›</b></button>`).join('')}${cats.length>cut.length?`<button type="button" id="irAll"><span>Ещё ${cats.length-cut.length}</span><b>›</b></button>`:''}</div></div>`:''}`;
+    ${cats.length?`<div><h3>Куда ушли деньги</h3><div class="ycard">${cut.map(([c,v])=>`<button type="button" data-ic="${esc(c)}"><span>${esc(CAT[c].name)}<small>${Math.round(v/posSum(S.outs)*100)||'<1'}\u00a0%</small></span><b>${money(r2(v))} ›</b></button>`).join('')}${cats.length>cut.length?`<button type="button" id="irAll"><span>Ещё ${cats.length-cut.length}</span><b>›</b></button>`:''}</div></div>`:''}`;
   box.querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>{const p=b.dataset.rp;Object.assign(i,{p,all:0,cat:null});renderInfo();$('infoBox').querySelector(`[data-rp="${p}"]`)?.focus({preventScroll:true})});
   box.querySelectorAll('[data-ib]').forEach(b=>b.onclick=()=>{box.querySelectorAll('[data-ib]').forEach(x=>x.setAttribute('aria-pressed',x===b));const x=B[+b.dataset.ib];$('ibarT').textContent=`${x.t}: ${money(r2(x.v))}`});
   box.querySelectorAll('button[data-ic]').forEach(b=>b.onclick=()=>{i.cat=b.dataset.ic;renderInfo();$('infoSheet').querySelector('.zsheet-panel').scrollTop=0;$('infoT').focus({preventScroll:true})});
@@ -7092,7 +7166,7 @@ function renderCompare(){
     if(f){f.tabIndex=-1;f.focus({preventScroll:true})}m.remove()});
 }
 /* fn may resolve to an undo — then the toast offers «Отменить» — or to [undo, what the toast says]; ask(id): the question of the first tap,
-   or [question, [label, fn2, what it means]] — a second answer shown next to it (a debt: «Только долг») */
+   or [question, [label, fn2, what it means]] — a second answer shown next to it (a debt: «Только долг»); [question] — a long one, as wide as the row */
 function armDeletes(root,fn,done,ask){
   /* a record's row goes with it: the keyboard focus goes to the row after it (or before it), none left — to the title over the list,
      not to the page's start; set before the toast, so «Отменить» from the keyboard brings it back there too (a debt's window: dlgSync) */
@@ -7103,8 +7177,8 @@ function armDeletes(root,fn,done,ask){
     try{const u=await f(id), [un,msg]=Array.isArray(u)?u:[u,done];nx?.();toast(msg,typeof un==='function'?un:null)}catch(e){bs.forEach(x=>x.disabled=false);toast(e?.code==='quota_exceeded'?saveErr(e):'Не получилось удалить. Попробуйте ещё раз.')}};
   root.querySelectorAll('.del').forEach(b=>{let x=null;b.onclick=async()=>{
     /* the question is the button's name while armed (its aria-label would hide it) and is read out by a screen reader */
-    if(!b.classList.contains('armed')){const t=b.textContent, al=b.getAttribute('aria-label'), a=ask?.(b.dataset.id), [q,alt]=Array.isArray(a)?a:[a||'Точно?'];b.classList.add('armed');b.dataset.at=Date.now();b.textContent=q;b.removeAttribute('aria-label');
-      if(alt){b.classList.add('wide');x=Object.assign(document.createElement('button'),{type:'button',className:'linkbtn',textContent:alt[0]});if(alt[2])x.setAttribute('aria-label',alt[0]+': '+alt[2]);b.after(x);
+    if(!b.classList.contains('armed')){const t=b.textContent, al=b.getAttribute('aria-label'), a=ask?.(b.dataset.id), [q,alt]=Array.isArray(a)?a:[a||'Точно?'];b.classList.add('armed');b.dataset.at=Date.now();b.textContent=q;b.removeAttribute('aria-label');if(Array.isArray(a))b.classList.add('wide');
+      if(alt){x=Object.assign(document.createElement('button'),{type:'button',className:'linkbtn',textContent:alt[0]});if(alt[2])x.setAttribute('aria-label',alt[0]+': '+alt[2]);b.after(x);
         /* a quick double tap is not an answer here either */
         x.onclick=()=>{if(Date.now()-b.dataset.at>=600)go(alt[1],b.dataset.id,[b,x])}}
       say(q.replace(/[^.?!]$/,'$&.')+(alt?` Или «${alt[0]}»${alt[2]?': '+alt[2]:''}.`:''));
@@ -8136,7 +8210,7 @@ function tileWant(o){
   const name=accName(o.name), key=tileKey(o.name), g=TILE_G[o.cat];
   if(!g||!name||(g==='trip'&&!tripsOn())) return null;
   if((state.settings.noTile||[]).includes(key)||CATS.some(x=>{const k=tileKey(x.name);return k===key||k===tileKey(name)})) return null;
-  return state.items.filter(i=>i.cat===o.cat&&tileKey(i.label)===key).length>=TILE_AFTER?{name,key,g}:null;
+  return state.items.filter(i=>i.cat===o.cat&&!isRf(i)&&tileKey(i.label)===key).length>=TILE_AFTER?{name,key,g}:null;
 }
 function tileCard(){
   const t=tileWant(state.tileOffer);if(!t) return '';
@@ -8594,7 +8668,7 @@ function normBackup(d){
   const fut=(n,w)=>n<+soonEnd?n:no(w,'время в будущем',n<=8.64e15?iso(new Date(n)):n);
   const tm=(o,ks,w)=>ks.forEach(k=>set(o,k,v=>fut(N(v,w,'неверное время'),w)));
   const day=(v,w)=>isoOk(v)?v:no(w,'неверная дата',v);
-  const amt=(v,w)=>r2(big(N(v,w,'неверная сумма'),w,v));
+  const amt=(v,w,min)=>r2(big(N(v,w,'неверная сумма',min),w,v));
   // Старые файлы без id допустимы. У одинаковых по сумме операций могут быть разные id.
   const itemIds=new Set(), debtIds=new Set();
   const checkId=(v,ids,w)=>{
@@ -8606,7 +8680,9 @@ function normBackup(d){
   };
   const items=d.items.map((x,n)=>{const w=`записи № ${n+1}`, i={...obj(x,w)};
     checkId(i.id,itemIds,w);
-    i.date=day(i.date,w);if(i.date>soon)no(w,'дата в будущем',i.date);i.amount=amt(i.amount,w);T(i,['type','cat','acc','from','to','label','note','dir','scope','debt'],w);tm(i,['created'],w);if(i.ev!=null&&!(typeof i.ev==='string'&&EV_ID.test(i.ev)))delete i.ev;if('tripName' in i&&!(i.tripName=tripNm(i.tripName)))delete i.tripName;delete i.id;return i});
+    i.date=day(i.date,w);if(i.date>soon)no(w,'дата в будущем',i.date);T(i,['type','cat','acc','from','to','label','note','dir','scope','debt','rf'],w);
+    /* below zero — only the money back for a purchase (isRf) */
+    if(!isRf(i)||!i.rf.trim()||isTrip(i)||RF_NO.includes(catOf(i.cat).id))delete i.rf;i.amount=amt(i.amount,w,i.rf?-Infinity:0);if(i.amount>0)delete i.rf;tm(i,['created'],w);if(i.ev!=null&&!(typeof i.ev==='string'&&EV_ID.test(i.ev)))delete i.ev;if('tripName' in i&&!(i.tripName=tripNm(i.tripName)))delete i.tripName;delete i.id;return i});
   const debts=(d.debts==null?[]:list(d.debts,'списка долгов')).map((x,n)=>{const w=`долга № ${n+1}`, o={...obj(x,w)};
     checkId(o.id,debtIds,w);
     if(typeof o.name!=='string'||!o.name.trim()) no(w,'нет имени');o.name=cut(o.name);
@@ -8708,7 +8784,7 @@ function normBackup(d){
   /* a copy from an older version: its zakat broker value joins the account, as on start */
   Object.assign(st,brokerOne(st)||{});Object.assign(st,dayPut(st)||{});
   const ex=typeof d.exported==='string'?new Date(d.exported):null;
-  return {items:items.map((i,k)=>({...i,id:iids[k],...(i.debt?{debt:dmap[i.debt]||i.debt}:{})})),debts,settings:st,when:ex&&!isNaN(ex)?dayText(iso(ex)):'',exAt:ex&&!isNaN(ex)?+ex:0};
+  return {items:items.map((i,k)=>({...i,id:iids[k],...(i.debt?{debt:dmap[i.debt]||i.debt}:{}),...(i.rf?{rf:imap[i.rf]||i.rf}:{})})),debts,settings:st,when:ex&&!isNaN(ex)?dayText(iso(ex)):'',exAt:ex&&!isNaN(ex)?+ex:0};
 }
 /* the file is read first; if there is anything to lose, the button says what is in it and a second tap replaces */
 let restorePend=null, restoreT;
@@ -8815,7 +8891,7 @@ async function saveTable(from,lbl,name){
   const q=s=>{let v=String(s??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return `"${v.replace(/"/g,'""')}"`};
   /* an account or a debt's way the app doesn't know (a hand-made copy): «?» or empty, never «undefined» or a part of every object */
   const wn=wName, lim=i=>typeOf(i)!=='out'?'':isTrip(i)||!recInLim(i)?'нет':'да';
-  const csv='\ufeffДата;Тип;Раздел;Категория;Счёт;Сумма;В лимит;Комментарий\n'+rows.map(i=>{const t=typeOf(i);return [i.date,t==='in'?'Доход':t==='tr'?'Перевод':t==='debt'?(['back','in','pay'].includes(i.dir)?{back:'Возврат долга',in:'Взято в долг',pay:'Отдан долг'}[i.dir]:'Дано в долг'):isBack(i)?'Возврат':'Расход',t==='tr'?'':isTrip(i)?'Командировка':'Личное',q(t==='tr'?'':nameOf(i)),q(t==='tr'?`${wn(i.from)||'?'} → ${wn(i.to)||'?'}`:wn(i.acc)),vIn(i.amount),lim(i),q(i.note)].join(';')}).join('\n');
+  const csv='\ufeffДата;Тип;Раздел;Категория;Счёт;Сумма;В лимит;Комментарий\n'+rows.map(i=>{const t=typeOf(i);return [i.date,t==='in'?'Доход':t==='tr'?'Перевод':t==='debt'?(['back','in','pay'].includes(i.dir)?{back:'Возврат долга',in:'Взято в долг',pay:'Отдан долг'}[i.dir]:'Дано в долг'):isBack(i)?'Возврат':isRf(i)?'Возврат покупки':'Расход',t==='tr'?'':isTrip(i)?'Командировка':'Личное',q(t==='tr'?'':baseOf(i)),q(t==='tr'?`${wn(i.from)||'?'} → ${wn(i.to)||'?'}`:wn(i.acc)),vIn(i.amount),lim(i),q(i.note)].join(';')}).join('\n');
   const r=await saveFile(`moi-rashody-${name}.csv`,csv,'text/csv');
   if(r) toast(`Проверьте, что таблица за ${lbl} сохранена`);else if(r===false) toast(FILE_ERR);
 }

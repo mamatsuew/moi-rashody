@@ -1,6 +1,6 @@
 // JavaScript and CSS live inside this page. A new release takes over only after its complete shell is ready.
-const CACHE = 'moi-rashody-v641';
-const HTML_SHA256 = 'e680318c44f3b46bb4cf694fe27542e4426fb6949b3b23ad9ac1fb9064841f0a';
+const CACHE = 'moi-rashody-v642';
+const HTML_SHA256 = '65828a1127b2716275c25a614ed5f6e94d76c4a5d76879684357505d364391da';
 // the fonts are the app's own files: saved with the page at install, so offline every one of them is at hand
 const FONTS = ['GolosText-cyrillic-q5uCsoe9Lv', 'GolosText-latin-q5uCsoe9Lv', 'Unbounded-cyrillic-Yq6W-LOTXC', 'Unbounded-latin-Yq6W-LOTXC',
   // ₽ for each face (it is in neither the Latin nor the Cyrillic file)
